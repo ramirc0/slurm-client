@@ -147,7 +147,7 @@ pub enum DecodeError {
 
 /// A code a Slurm daemon answers with, as `slurm_errno.h` numbers them. Zero is success.
 ///
-/// Every code of Slurm 23.11 is an associated constant under its C name.
+/// Every code of Slurm 25.11 is an associated constant under its C name. Older releases use the same numbers.
 ///
 /// # Examples
 ///

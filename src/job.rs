@@ -439,7 +439,7 @@ bitflags! {
 }
 
 /// Why a job waits or why it ended, as Slurm's `enum job_state_reason` numbers it. Every reason of
-/// Slurm 23.11 is an associated constant under its C name.
+/// Slurm 25.11 is an associated constant under its C name. Three numbers meant something else in 23.11: 17 was a down front end, and 76 and 77 were power limits.
 ///
 /// # Examples
 ///

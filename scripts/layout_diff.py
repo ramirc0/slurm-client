@@ -14,9 +14,19 @@ import re
 import subprocess
 import sys
 
-VERSIONS = {"MIN": 0, "23_02": 39, "23_11": 40, "24_05": 41, "24_11": 42, "25_05": 43, "25_11": 44}
-CONDITION = re.compile(r"(?:[\w.>-]*?)protocol_version\s*>=\s*SLURM_(\w+?)_PROTOCOL_VERSION")
-CALL = re.compile(r"\b(\w+)\s*\(([^;]*?\bbuffer\b[^;]*?)\)\s*[;)!=]", re.S)
+VERSIONS = {
+    "MIN": 0,
+    "23_02": 39,
+    "23_11": 40,
+    "24_05": 41,
+    "24_11": 42,
+    "25_05": 43,
+    "25_11": 44,
+}
+CONDITION = re.compile(
+    r"(?:[\w.>-]*?)protocol_version\s*>=\s*SLURM_(\w+?)_PROTOCOL_VERSION"
+)
+CALL = re.compile(r"\b(\w+)\s*\(([^;]*?\bbuffer\b[^;]*?)\)\s*[;)!=]", re.DOTALL)
 
 
 def block(source, open_brace):
@@ -33,7 +43,9 @@ def block(source, open_brace):
 
 
 def body(source, name):
-    start = re.search(r"^[\w \*]*\b" + re.escape(name) + r"\s*\([^;{]*\)\s*\{", source, re.M)
+    start = re.search(
+        r"^[\w \*]*\b" + re.escape(name) + r"\s*\([^;{]*\)\s*\{", source, re.MULTILINE
+    )
     if not start:
         sys.exit(f"no function {name}")
     return block(source, start.end() - 1)
@@ -67,13 +79,19 @@ def arm(text, target):
             open_brace = text.index("{", k)
             inner = block(text, open_brace)
             end = open_brace + len(inner) + 2
-            if chosen is None and (version is None or VERSIONS[version.group(1)] <= target):
+            if chosen is None and (
+                version is None or VERSIONS[version.group(1)] <= target
+            ):
                 chosen = inner
-            rest = re.compile(r"\s*else\s*(if\s*\(([^{]*)\)\s*)?(?=\{)").match(text, end)
+            rest = re.compile(r"\s*else\s*(if\s*\(([^{]*)\)\s*)?(?=\{)").match(
+                text, end
+            )
             if not rest:
                 k = end
                 break
-            version = CONDITION.fullmatch(rest.group(2).strip()) if rest.group(2) else None
+            version = (
+                CONDITION.fullmatch(rest.group(2).strip()) if rest.group(2) else None
+            )
             if rest.group(2) and not version:
                 k = end
                 break
@@ -85,7 +103,10 @@ def arm(text, target):
 def calls(repo, path, name, release):
     tag, version = release.split(":")
     source = subprocess.run(
-        ["git", "-C", repo, "show", f"{tag}:{path}"], check=True, capture_output=True, text=True
+        ["git", "-C", repo, "show", f"{tag}:{path}"],
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout
     lines = []
     for call in CALL.finditer(arm(body(source, name), VERSIONS[version])):
@@ -102,7 +123,12 @@ def main():
         sys.exit(__doc__)
     repo, path, name, old, new = sys.argv[1:]
     diff = difflib.unified_diff(
-        calls(repo, path, name, old), calls(repo, path, name, new), old, new, n=1, lineterm=""
+        calls(repo, path, name, old),
+        calls(repo, path, name, new),
+        old,
+        new,
+        n=1,
+        lineterm="",
     )
     print("\n".join(diff))
 
