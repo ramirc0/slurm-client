@@ -1,0 +1,2 @@
+USER            JOBS   CORE-HOURS  GPU-HOURS
+alice              2         0.47       0.00

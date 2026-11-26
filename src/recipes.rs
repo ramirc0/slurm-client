@@ -10,8 +10,12 @@
 //! | [`submit_and_wait`] | Submit a batch job, wait for it and report its result | `sbatch --wait` |
 //! | [`waiting`] | Explain why a job waits: reason, priority factors, rank and fair share | `squeue --start`, `sprio`, `sshare` |
 //! | [`shorten`] | Lower the time limit of your pending jobs so backfill can start them | `scontrol update` |
+//! | [`efficiency`] | Compare the CPU time and memory a job used with what it held | `seff` |
+//! | [`usage`] | Sum core-hours and GPU-hours by user over a window | `sreport` |
 
 pub mod capacity;
+pub mod efficiency;
 pub mod shorten;
 pub mod submit_and_wait;
+pub mod usage;
 pub mod waiting;
