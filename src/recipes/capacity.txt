@@ -1,0 +1,4 @@
+PARTITION    STATE          NODES         CORES    MEMORY  GPUS
+debug        Up               1/1           2/4       3 G     0
+long         Up               1/1           2/4       3 G     0
+tuned        Drain            1/1           2/4       3 G     0

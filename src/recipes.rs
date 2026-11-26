@@ -1,0 +1,11 @@
+//! Worked programs for common tasks, each with a walkthrough.
+//!
+//! Every recipe is a program under `examples/` in the crate's source. Run one on a host of your
+//! cluster with `cargo run --example <name>`. The programs use only this crate, the standard
+//! library and tokio.
+//!
+//! | Recipe | Task | Slurm's command |
+//! | --- | --- | --- |
+//! | [`capacity`] | Free cores, memory and GPUs in each partition | `sinfo` |
+
+pub mod capacity;

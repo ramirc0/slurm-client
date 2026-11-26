@@ -3,7 +3,7 @@
 //! and asks the local munged or SACK socket for the credential that signs each one.
 //!
 //! [`Config::discover`] reads slurm.conf, and a [`Client`] makes the calls. Each call returns typed
-//! records that hold every field Slurm sends.
+//! records that hold every field Slurm sends. The [`recipes`] walk through whole programs.
 //!
 //! # Examples
 //!
@@ -42,6 +42,7 @@ mod pack;
 mod partition;
 mod priority;
 mod protocol;
+pub mod recipes;
 mod reservation;
 mod rpc;
 mod share;
