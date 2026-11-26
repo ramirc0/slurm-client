@@ -620,8 +620,11 @@ async fn jobs_match_squeue() {
         let Some(shown) = shown.iter().find(|shown| shown["job_id"] == job.id.0) else {
             continue;
         };
+        // The test of a held job renames its job while this one runs.
+        let renamed = |name: &String| name.starts_with("slurm-client-");
         if shown["job_state"][0] != job_state_name(job.state.base)
             || number(&shown["start_time"]) != seconds(job.start_time)
+            || job.name.as_ref().is_some_and(renamed)
         {
             continue;
         }
