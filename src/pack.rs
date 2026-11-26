@@ -510,4 +510,62 @@ mod tests {
         assert_eq!(unpack.csv().unwrap(), ["a", "b"]);
         assert_eq!(unpack.csv().unwrap(), Vec::<String>::new());
     }
+
+    #[derive(Clone, Debug)]
+    enum Value {
+        U8(u8),
+        U16(u16),
+        U32(u32),
+        U64(u64),
+        Time(i64),
+        Str(Option<String>),
+        StrArray(Vec<String>),
+    }
+
+    fn value() -> impl proptest::strategy::Strategy<Value = Value> {
+        use proptest::prelude::*;
+        prop_oneof![
+            any::<u8>().prop_map(Value::U8),
+            any::<u16>().prop_map(Value::U16),
+            any::<u32>().prop_map(Value::U32),
+            any::<u64>().prop_map(Value::U64),
+            any::<i64>().prop_map(Value::Time),
+            any::<Option<String>>().prop_map(Value::Str),
+            any::<Vec<String>>().prop_map(Value::StrArray),
+        ]
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn what_is_packed_unpacks_the_same(values in proptest::collection::vec(value(), 0..12)) {
+            let mut pack = Pack::default();
+            for value in &values {
+                match value {
+                    Value::U8(value) => pack.u8(*value),
+                    Value::U16(value) => pack.u16(*value),
+                    Value::U32(value) => pack.u32(*value),
+                    Value::U64(value) => pack.u64(*value),
+                    Value::Time(value) => pack.time(*value),
+                    Value::Str(value) => pack.str(value.as_deref()),
+                    Value::StrArray(value) => pack.str_array(value),
+                };
+            }
+            let bytes = pack.into_bytes();
+            let mut unpack = Unpack::new(&bytes);
+            for value in &values {
+                match value {
+                    Value::U8(value) => proptest::prop_assert_eq!(unpack.u8(), Ok(*value)),
+                    Value::U16(value) => proptest::prop_assert_eq!(unpack.u16(), Ok(*value)),
+                    Value::U32(value) => proptest::prop_assert_eq!(unpack.u32(), Ok(*value)),
+                    Value::U64(value) => proptest::prop_assert_eq!(unpack.u64(), Ok(*value)),
+                    Value::Time(value) => proptest::prop_assert_eq!(unpack.time(), Ok(*value)),
+                    Value::Str(value) => proptest::prop_assert_eq!(&unpack.str().unwrap(), value),
+                    Value::StrArray(value) => {
+                        proptest::prop_assert_eq!(&unpack.str_array().unwrap(), value);
+                    }
+                }
+            }
+            proptest::prop_assert_eq!(unpack.finish(), Ok(()));
+        }
+    }
 }

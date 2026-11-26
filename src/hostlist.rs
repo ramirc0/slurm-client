@@ -361,4 +361,16 @@ mod tests {
         let padded = format!("a[{}1-2]", "0".repeat(300));
         assert!(Hostlist::from(padded).expand().is_err());
     }
+
+    proptest::proptest! {
+        #[test]
+        fn any_list_expands_within_the_caps_or_fails(
+            list in proptest::prop_oneof![".*", "[ab0-9,\\[\\]-]{0,24}"],
+        ) {
+            if let Ok(hosts) = Hostlist::from(list).expand() {
+                proptest::prop_assert!(hosts.len() <= MAX_HOSTS);
+                proptest::prop_assert!(hosts.iter().all(|host| host.len() <= MAX_NAME_LEN));
+            }
+        }
+    }
 }

@@ -217,4 +217,23 @@ mod tests {
         assert_ne!(ping, hash(MessageType::REQUEST_PARTITION_INFO, b""));
         assert_ne!(ping, hash(MessageType::REQUEST_PING, b"x"));
     }
+
+    proptest::proptest! {
+        #[test]
+        fn a_framed_request_reads_back_as_its_type_and_body(
+            message: u16,
+            plugin: u32,
+            token: String,
+            body: Vec<u8>,
+        ) {
+            for protocol in Protocol::NEWEST_FIRST {
+                let credential = Credential { plugin, token: token.clone() };
+                let frame = request(protocol, MessageType(message), &credential, &body);
+                let len = u32::try_from(frame.len() - 4).unwrap();
+                proptest::prop_assert_eq!(&frame[..4], len.to_be_bytes());
+                let read = reply(&frame[4..], protocol);
+                proptest::prop_assert_eq!(read, Ok((MessageType(message), body.as_slice())));
+            }
+        }
+    }
 }

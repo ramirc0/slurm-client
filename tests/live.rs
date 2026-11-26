@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 use slurm_client::{
-    Association, AssociationFlags, BatchJob, Client, Config, ExitCode, Job, JobBaseState, JobId,
-    JobQuery, JobRecord, JobRecordFlags, JobUpdate, Limit, Memory, NodeBaseState, NodeState,
+    Association, AssociationFlags, BatchJob, Client, Config, ExitCode, Hostlist, Job, JobBaseState,
+    JobId, JobQuery, JobRecord, JobRecordFlags, JobUpdate, Limit, Memory, NodeBaseState, NodeState,
     Oversubscribe, Partition, PartitionFlags, PartitionState, Priority, Protocol, RawShares,
     StateReason, Step, StepRecord, Tres, Uid,
 };
@@ -1920,4 +1920,34 @@ async fn a_held_job_is_submitted_changed_and_cancelled() {
     slurm.cancel(submitted).await.unwrap();
     let cancelled = &slurm.job(submitted).await.unwrap()[0];
     assert_eq!(cancelled.state.base, JobBaseState::Cancelled);
+}
+
+#[test]
+#[ignore = "needs scontrol"]
+fn hostlists_expand_as_scontrol_expands_them() {
+    use proptest::prelude::*;
+
+    let range = "[0-9]{1,2}(-[0-9]{1,2})?";
+    let bracket = format!("\\[{range}(,{range})?\\]");
+    let lists = format!("([ab]{{1,2}}|[0-9]{{1,3}}|[,\\[\\]-]|{bracket}){{1,5}}");
+    proptest!(ProptestConfig::with_cases(2000), |(list in lists.as_str())| {
+        // scontrol would read a leading dash as an option.
+        prop_assume!(!list.starts_with('-'));
+        let output = Command::new("scontrol")
+            .args(["show", "hostnames", &list])
+            .output()
+            .unwrap();
+        let complaint = String::from_utf8(output.stderr).unwrap();
+        let ours = Hostlist::from(list.as_str()).expand();
+        if complaint.contains("Invalid hostlist") {
+            prop_assert!(ours.is_err(), "{ours:?}");
+        } else {
+            // Slurm logs a bad range in a bracket before the last two and then expands the
+            // rest. This crate refuses such a list.
+            prop_assume!(complaint.is_empty());
+            let shown = String::from_utf8(output.stdout).unwrap();
+            let shown: Vec<&str> = shown.lines().collect();
+            prop_assert_eq!(ours.unwrap(), shown);
+        }
+    });
 }

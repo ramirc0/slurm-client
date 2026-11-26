@@ -404,4 +404,25 @@ mod tests {
             assert!(Tres::from(bad).counts().is_err(), "{bad}");
         }
     }
+
+    proptest::proptest! {
+        #[test]
+        fn a_rendered_list_reads_back_in_both_formats(
+            entries in proptest::collection::vec(("[a-z]{1,5}(/[a-z]{1,4})?", 0..NO_VAL64), 0..6),
+            separator in "[=:]",
+        ) {
+            let megabytes = |name: &str| name == "mem" || name.starts_with("bb/");
+            proptest::prop_assume!(entries.iter().all(|(name, _)| !megabytes(name)));
+            let list: Vec<String> = entries
+                .iter()
+                .map(|(name, count)| format!("{name}{separator}{count}"))
+                .collect();
+            proptest::prop_assert_eq!(counts(&list.join(",")), entries);
+        }
+
+        #[test]
+        fn any_list_is_read_or_refused(list in ".*") {
+            let _ = Tres::from(list).counts();
+        }
+    }
 }

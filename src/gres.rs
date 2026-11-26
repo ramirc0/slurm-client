@@ -270,4 +270,43 @@ mod tests {
             assert!(Gres::from(bad).entries().is_err(), "{bad}");
         }
     }
+
+    proptest::proptest! {
+        #[test]
+        fn a_rendered_list_reads_back(
+            entries in proptest::collection::vec(
+                (
+                    "[a-z]{1,5}",
+                    proptest::option::of("[a-z][a-z0-9]{0,4}"),
+                    0..u64::MAX,
+                    proptest::option::of("(IDX|S):[0-9](,[0-9]|-[0-9])?"),
+                ),
+                1..5,
+            ),
+        ) {
+            let consumed = |kind: &Option<String>| kind.as_deref() != Some("no_consume");
+            proptest::prop_assume!(entries.iter().all(|(_, kind, ..)| consumed(kind)));
+            let list: Vec<String> = entries
+                .iter()
+                .map(|(name, kind, count, detail)| {
+                    let kind = kind.as_ref().map_or_default(|kind| format!(":{kind}"));
+                    let detail = detail.as_ref().map(|detail| format!("({detail})"));
+                    format!("{name}{kind}:{count}{}", detail.unwrap_or_default())
+                })
+                .collect();
+            let list = Gres::from(list.join(","));
+            let expected: Vec<GresEntry> = entries
+                .iter()
+                .map(|(name, kind, count, detail)| {
+                    entry(name, kind.as_deref(), *count, detail.as_deref())
+                })
+                .collect();
+            proptest::prop_assert_eq!(list.entries().unwrap(), expected);
+        }
+
+        #[test]
+        fn any_list_is_read_or_refused(list in ".*") {
+            let _ = Gres::from(list).entries();
+        }
+    }
 }
