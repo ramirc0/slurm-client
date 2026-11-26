@@ -20,5 +20,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Batch submission with `Client::submit` and `BatchJob`.
 - Typed errors that carry Slurm's return codes.
 
-[Unreleased]: https://github.com/ramirc0/slurm-rs/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/ramirc0/slurm-rs/releases/tag/v0.1.0
+[Unreleased]: https://github.com/ramirc0/slurm-client/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/ramirc0/slurm-client/releases/tag/v0.1.0
