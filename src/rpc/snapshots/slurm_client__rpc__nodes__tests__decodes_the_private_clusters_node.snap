@@ -1,0 +1,122 @@
+---
+source: src/rpc/nodes.rs
+expression: "decode(FIXTURE, Protocol::V23_11).unwrap()"
+---
+Listing {
+    updated: SystemTime {
+        tv_sec: 1795676295,
+        tv_nsec: 0,
+    },
+    records: [
+        Node {
+            name: "cluster",
+            hostname: Some(
+                "cluster",
+            ),
+            address: Some(
+                "cluster",
+            ),
+            broadcast_address: None,
+            port: 6818,
+            next_state: None,
+            state: NodeState {
+                base: Idle,
+                flags: NodeStateFlags(
+                    0x0,
+                ),
+            },
+            version: Some(
+                "23.11.4",
+            ),
+            cpus: 4,
+            boards: 1,
+            sockets: 4,
+            cores_per_socket: 1,
+            threads_per_core: 1,
+            real_memory: 4000,
+            tmp_disk: 0,
+            mcs_label: None,
+            owner: None,
+            specialized_cores: 0,
+            cpu_bind: 0,
+            specialized_memory: 0,
+            specialized_cpus: None,
+            effective_cpus: 4,
+            cpu_load: Some(
+                14.03,
+            ),
+            free_memory: Some(
+                617179,
+            ),
+            weight: 1,
+            reason_uid: None,
+            boot_time: Some(
+                SystemTime {
+                    tv_sec: 1792116429,
+                    tv_nsec: 0,
+                },
+            ),
+            last_busy: Some(
+                SystemTime {
+                    tv_sec: 1795676293,
+                    tv_nsec: 0,
+                },
+            ),
+            reason_time: None,
+            resume_after: None,
+            slurmd_start_time: Some(
+                SystemTime {
+                    tv_sec: 1795676293,
+                    tv_nsec: 0,
+                },
+            ),
+            alloc_cpus: 0,
+            alloc_memory: 0,
+            alloc_tres: None,
+            alloc_tres_weighted: 0.0,
+            architecture: Some(
+                "x86_64",
+            ),
+            features: [],
+            active_features: [],
+            gres: None,
+            gres_drain: Some(
+                "N/A",
+            ),
+            gres_used: None,
+            operating_system: Some(
+                "Linux 7.0.0-38-generic #38~24.04.4-Ubuntu SMP PREEMPT_DYNAMIC Mon Sep 14 16:37:11 UTC 2",
+            ),
+            comment: None,
+            extra: None,
+            instance_id: None,
+            instance_type: None,
+            reason: None,
+            energy: Energy {
+                base_consumed_energy: 0,
+                average_watts: 0,
+                consumed_energy: Some(
+                    0,
+                ),
+                current_watts: Some(
+                    0,
+                ),
+                previous_consumed_energy: 0,
+                poll_time: None,
+            },
+            external_sensors: ExternalSensors {
+                consumed_energy: None,
+                temperature: None,
+                energy_update_time: None,
+                current_watts: Some(
+                    0,
+                ),
+            },
+            power_cap: None,
+            tres: Some(
+                "cpu=4,mem=4000M,billing=4",
+            ),
+            reservation: None,
+        },
+    ],
+}

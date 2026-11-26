@@ -4,7 +4,8 @@
 //! Run with `just cluster-check`.
 
 use slurm_client::{
-    Auth, Client, Config, Error, Limit, Memory, Oversubscribe, PartitionFlags, PartitionState,
+    Auth, Client, Config, Error, Limit, Memory, NodeBaseState, Oversubscribe, PartitionFlags,
+    PartitionState,
 };
 
 async fn slurm() -> Client {
@@ -62,4 +63,21 @@ async fn a_dead_controller_is_unreachable() {
     config.controllers = vec!["127.0.0.1:1".into()];
     let error = Client::connect(config).await.unwrap_err();
     assert!(matches!(error, Error::Unreachable(_)), "{error}");
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn the_node_is_as_configured() {
+    let nodes = slurm().await.nodes().await.unwrap().records;
+    let [node] = nodes.as_slice() else {
+        panic!("expected one node, got {nodes:?}");
+    };
+    assert_eq!(node.name, "cluster");
+    assert_eq!((node.cpus, node.real_memory), (4, 4000));
+    assert_eq!(node.version.as_deref(), Some("23.11.4"));
+    assert!(matches!(
+        node.state.base,
+        NodeBaseState::Idle | NodeBaseState::Mixed | NodeBaseState::Allocated
+    ));
+    assert!(node.boot_time.is_some());
 }

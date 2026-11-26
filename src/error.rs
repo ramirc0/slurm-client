@@ -113,6 +113,14 @@ pub enum DecodeError {
         /// Where the mask starts.
         offset: usize,
     },
+    /// The bytes use a layout this crate does not decode, such as another select plugin's.
+    #[error("unsupported {what} at offset {offset}")]
+    Unsupported {
+        /// Where the layout starts.
+        offset: usize,
+        /// What is laid out there.
+        what: &'static str,
+    },
     /// The frame is in another protocol version than the request.
     #[error("reply in protocol {got:#x}, not {expected:#x}")]
     Version {

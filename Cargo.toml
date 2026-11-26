@@ -32,3 +32,5 @@ mod_module_files = "warn"
 module_name_repetitions = "allow"
 must_use_candidate = "allow"
 print_stderr = "warn"
+# A layout walk reads one field per line, so its length follows the C struct.
+too_many_lines = "allow"

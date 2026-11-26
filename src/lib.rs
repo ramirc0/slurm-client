@@ -29,10 +29,12 @@ mod limit;
 mod listing;
 mod memory;
 mod message;
+mod node;
 mod pack;
 mod partition;
 mod protocol;
 mod rpc;
+mod user;
 
 pub use auth::Auth;
 pub use client::{Client, Config};
@@ -42,7 +44,9 @@ pub use limit::Limit;
 pub use listing::Listing;
 pub use memory::Memory;
 pub use message::MessageType;
+pub use node::{Energy, ExternalSensors, Node, NodeBaseState, NodeState, NodeStateFlags};
 pub use partition::{
     JobDefault, Oversubscribe, Partition, PartitionFlags, PartitionState, PreemptMode,
 };
 pub use protocol::Protocol;
+pub use user::Uid;

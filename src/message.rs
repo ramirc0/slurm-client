@@ -46,6 +46,8 @@ macro_rules! message_types {
 
 message_types! {
     REQUEST_PING = 1008,
+    REQUEST_NODE_INFO = 2007,
+    RESPONSE_NODE_INFO = 2008,
     REQUEST_PARTITION_INFO = 2009,
     RESPONSE_PARTITION_INFO = 2010,
     RESPONSE_SLURM_RC = 8001,

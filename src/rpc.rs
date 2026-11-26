@@ -2,6 +2,7 @@
 //! I/O. Every function takes the protocol version, and each walk reads one field per line, in wire
 //! order and under its C name, so it can be checked against Slurm's `slurm_protocol_pack.c`.
 
+pub(crate) mod nodes;
 pub(crate) mod partitions;
 
 use crate::error::{DecodeError, ReturnCode};
@@ -9,6 +10,9 @@ use crate::pack::Unpack;
 
 /// Slurm's `SHOW_ALL`, which includes hidden partitions and their nodes and jobs.
 const SHOW_ALL: u16 = 1;
+
+/// Slurm's `SHOW_DETAIL`, which adds the resources in use.
+const SHOW_DETAIL: u16 = 1 << 1;
 
 /// Decodes a `RESPONSE_SLURM_RC` body.
 pub(crate) fn return_code(body: &[u8]) -> Result<ReturnCode, DecodeError> {

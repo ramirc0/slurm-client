@@ -1,7 +1,13 @@
 //! Slurm's byte format: big-endian integers and length-prefixed strings, as `pack.c` writes them.
 
+use std::time::SystemTime;
+
 use crate::error::DecodeError;
 use crate::limit::Limit;
+use crate::listing::instant;
+
+/// Slurm packs a double as the bits of the value times this.
+const FLOAT_MULT: f64 = 1_000_000.0;
 
 const NO_VAL16: u16 = 0xfffe;
 const INFINITE16: u16 = 0xffff;
@@ -19,6 +25,11 @@ impl<'a> Unpack<'a> {
     /// Starts at the first byte.
     pub(crate) fn new(bytes: &'a [u8]) -> Self {
         Self { bytes, at: 0 }
+    }
+
+    /// How many bytes were read.
+    pub(crate) fn offset(&self) -> usize {
+        self.at
     }
 
     /// Bytes not yet read.
@@ -90,6 +101,11 @@ impl<'a> Unpack<'a> {
         })
     }
 
+    /// A 32-bit integer, with `NO_VAL` as `None`.
+    pub(crate) fn opt_u32(&mut self) -> Result<Option<u32>, DecodeError> {
+        Ok(Some(self.u32()?).filter(|&value| value != NO_VAL))
+    }
+
     /// A 64-bit integer, with `NO_VAL64` as `None`.
     pub(crate) fn opt_u64(&mut self) -> Result<Option<u64>, DecodeError> {
         Ok(Some(self.u64()?).filter(|&value| value != NO_VAL64))
@@ -98,6 +114,18 @@ impl<'a> Unpack<'a> {
     /// A `time_t`, packed as a signed 64-bit integer.
     pub(crate) fn time(&mut self) -> Result<i64, DecodeError> {
         Ok(i64::from_be_bytes(self.array()?))
+    }
+
+    /// A `time_t` as an instant, with zero as `None`.
+    pub(crate) fn opt_time(&mut self) -> Result<Option<SystemTime>, DecodeError> {
+        Ok(Some(self.time()?)
+            .filter(|&seconds| seconds != 0)
+            .map(instant))
+    }
+
+    /// A double.
+    pub(crate) fn double(&mut self) -> Result<f64, DecodeError> {
+        Ok(f64::from_bits(self.u64()?) / FLOAT_MULT)
     }
 
     /// A length-prefixed run of bytes. An empty run is `None`.

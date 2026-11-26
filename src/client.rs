@@ -10,6 +10,7 @@ use crate::auth::Auth;
 use crate::error::{DecodeError, Error, ReturnCode};
 use crate::listing::Listing;
 use crate::message::MessageType;
+use crate::node::Node;
 use crate::partition::Partition;
 use crate::protocol::Protocol;
 use crate::{conf, frame, rpc};
@@ -196,6 +197,31 @@ impl Client {
         )
         .await
         .map(drop)
+    }
+
+    /// Every node, with the resources its jobs hold.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers, it refuses, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// for node in slurm.nodes().await?.records {
+    ///     println!("{} {}/{} CPUs allocated", node.name, node.alloc_cpus, node.cpus);
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn nodes(&self) -> Result<Listing<Node>, Error> {
+        let message = MessageType::RESPONSE_NODE_INFO;
+        let request = rpc::nodes::request(self.protocol);
+        let body = self
+            .call(MessageType::REQUEST_NODE_INFO, &request, message)
+            .await?;
+        rpc::nodes::decode(&body, self.protocol).map_err(|source| Error::Decode { message, source })
     }
 
     /// Every partition, hidden ones included.
@@ -481,12 +507,20 @@ mod tests {
     #[ignore = "needs the private cluster"]
     async fn record_fixtures() {
         let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
-        let calls = [(
-            "partitions",
-            MessageType::REQUEST_PARTITION_INFO,
-            rpc::partitions::request(slurm.protocol),
-            MessageType::RESPONSE_PARTITION_INFO,
-        )];
+        let calls = [
+            (
+                "nodes",
+                MessageType::REQUEST_NODE_INFO,
+                rpc::nodes::request(slurm.protocol),
+                MessageType::RESPONSE_NODE_INFO,
+            ),
+            (
+                "partitions",
+                MessageType::REQUEST_PARTITION_INFO,
+                rpc::partitions::request(slurm.protocol),
+                MessageType::RESPONSE_PARTITION_INFO,
+            ),
+        ];
         std::fs::create_dir_all("fixtures").unwrap();
         for (name, message, request, expected) in calls {
             let body = slurm.call(message, &request, expected).await.unwrap();

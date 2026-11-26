@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 use slurm_client::{
-    Client, Config, Limit, Memory, Oversubscribe, Partition, PartitionFlags, PartitionState,
+    Client, Config, Limit, Memory, NodeBaseState, NodeState, Oversubscribe, Partition,
+    PartitionFlags, PartitionState,
 };
 
 /// The JSON a Slurm command prints.
@@ -197,4 +198,144 @@ async fn partitions_match_scontrol() {
             partition.name
         );
     }
+}
+
+fn seconds(time: Option<std::time::SystemTime>) -> u64 {
+    time.map_or(0, |time| {
+        time.duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+    })
+}
+
+fn node_state_names(state: NodeState) -> Vec<String> {
+    let base = match state.base {
+        NodeBaseState::Unknown => "UNKNOWN",
+        NodeBaseState::Down => "DOWN",
+        NodeBaseState::Idle => "IDLE",
+        NodeBaseState::Allocated => "ALLOCATED",
+        NodeBaseState::Error => "ERROR",
+        NodeBaseState::Mixed => "MIXED",
+        NodeBaseState::Future => "FUTURE",
+        other => panic!("unknown base state {other:?}"),
+    };
+    let mut names = vec![base.to_owned()];
+    names.extend(state.flags.iter_names().map(|(name, _)| match name {
+        "INVALID_REGISTRATION" => "INVALID_REG".to_owned(),
+        "DYNAMIC_NORMAL" => "DYNAMIC_NORM".to_owned(),
+        name => name.to_owned(),
+    }));
+    names.sort();
+    names
+}
+
+#[tokio::test]
+#[ignore = "needs a live slurmctld"]
+async fn nodes_match_scontrol() {
+    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let nodes = slurm.nodes().await.unwrap().records;
+    let shown = json("scontrol", &["show", "node", "--all", "--json"]);
+    let shown = shown["nodes"].as_array().unwrap();
+    assert_eq!(nodes.len(), shown.len());
+    for node in &nodes {
+        let name = &node.name;
+        let shown = shown
+            .iter()
+            .find(|shown| shown["name"] == name.as_str())
+            .unwrap_or_else(|| panic!("scontrol shows no node {name}"));
+        assert_eq!(text(node.hostname.as_ref()), shown["hostname"], "{name}");
+        assert_eq!(text(node.address.as_ref()), shown["address"], "{name}");
+        assert_eq!(text(node.version.as_ref()), shown["version"], "{name}");
+        assert_eq!(
+            text(node.architecture.as_ref()),
+            shown["architecture"],
+            "{name}"
+        );
+        assert_eq!(
+            text(node.operating_system.as_ref()),
+            shown["operating_system"],
+            "{name}"
+        );
+        assert_eq!(text(node.gres.as_ref()), shown["gres"], "{name}");
+        assert_eq!(text(node.gres_used.as_ref()), shown["gres_used"], "{name}");
+        assert_eq!(text(node.tres.as_ref()), shown["tres"], "{name}");
+        assert_eq!(text(node.reason.as_ref()), shown["reason"], "{name}");
+        assert_eq!(text(node.comment.as_ref()), shown["comment"], "{name}");
+        assert_eq!(
+            text(node.reservation.as_ref()),
+            shown["reservation"],
+            "{name}"
+        );
+        assert_eq!(text(node.mcs_label.as_ref()), shown["mcs_label"], "{name}");
+        assert_eq!(
+            text(node.specialized_cpus.as_ref()),
+            shown["specialized_cpus"],
+            "{name}"
+        );
+        assert_eq!(node.port, shown["port"], "{name}");
+        assert_eq!(node.cpus, shown["cpus"], "{name}");
+        assert_eq!(node.boards, shown["boards"], "{name}");
+        assert_eq!(node.sockets, shown["sockets"], "{name}");
+        assert_eq!(node.cores_per_socket, shown["cores"], "{name}");
+        assert_eq!(node.threads_per_core, shown["threads"], "{name}");
+        assert_eq!(node.effective_cpus, shown["effective_cpus"], "{name}");
+        assert_eq!(node.specialized_cores, shown["specialized_cores"], "{name}");
+        assert_eq!(
+            node.specialized_memory, shown["specialized_memory"],
+            "{name}"
+        );
+        assert_eq!(node.real_memory, shown["real_memory"], "{name}");
+        assert_eq!(node.tmp_disk, shown["temporary_disk"], "{name}");
+        assert_eq!(node.weight, shown["weight"], "{name}");
+        assert_eq!(node.cpu_bind, shown["cpu_binding"], "{name}");
+        assert_eq!(csv(&node.features), csv_of(&shown["features"]), "{name}");
+        assert_eq!(
+            csv(&node.active_features),
+            csv_of(&shown["active_features"]),
+            "{name}"
+        );
+        assert_eq!(
+            seconds(node.boot_time),
+            shown["boot_time"]["number"],
+            "{name}"
+        );
+        assert_eq!(
+            seconds(node.slurmd_start_time),
+            shown["slurmd_start_time"]["number"],
+            "{name}"
+        );
+        assert_eq!(
+            seconds(node.reason_time),
+            shown["reason_changed_at"]["number"],
+            "{name}"
+        );
+        assert_eq!(
+            seconds(node.resume_after),
+            shown["resume_after"]["number"],
+            "{name}"
+        );
+        assert_eq!(
+            node.energy.average_watts, shown["energy"]["average_watts"],
+            "{name}"
+        );
+
+        let mut states: Vec<String> = shown["state"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|state| state.as_str().unwrap().to_owned())
+            .collect();
+        states.sort();
+        assert_eq!(node_state_names(node.state), states, "{name}");
+    }
+}
+
+fn csv_of(list: &Value) -> String {
+    let items: Vec<&str> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item.as_str().unwrap())
+        .collect();
+    items.join(",")
 }

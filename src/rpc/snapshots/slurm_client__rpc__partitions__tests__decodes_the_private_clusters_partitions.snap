@@ -4,7 +4,7 @@ expression: "decode(FIXTURE, Protocol::V23_11).unwrap()"
 ---
 Listing {
     updated: SystemTime {
-        tv_sec: 1795676054,
+        tv_sec: 1795676295,
         tv_nsec: 0,
     },
     records: [
