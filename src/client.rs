@@ -543,7 +543,9 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// Fails when no controller answers, it refuses the job, or its reply does not decode.
+    /// Fails when no controller answers, it refuses the job, or its reply does not decode. Fails
+    /// with [`Error::Invalid`], before anything is sent, for a setting whose value Slurm would
+    /// read as another.
     ///
     /// # Examples
     ///
@@ -559,7 +561,7 @@ impl Client {
     /// ```
     pub async fn submit(&self, job: &BatchJob) -> Result<JobId, Error> {
         let message = MessageType::RESPONSE_SUBMIT_BATCH_JOB;
-        let request = rpc::job_description::encode(&job.0, self.protocol);
+        let request = rpc::job_description::encode(&job.0, self.protocol)?;
         let body = self
             .call(MessageType::REQUEST_SUBMIT_BATCH_JOB, &request, message)
             .await?;
@@ -671,7 +673,8 @@ impl Client {
     /// # Errors
     ///
     /// Fails when no controller answers or it refuses a change. [`Error::Refused`] names the
-    /// array tasks it refused the change for.
+    /// array tasks it refused the change for. Fails with [`Error::Invalid`], before anything is
+    /// sent, for a setting whose value Slurm would read as another.
     ///
     /// # Examples
     ///
@@ -692,7 +695,7 @@ impl Client {
 
     async fn describe(&self, job: JobId, mut changes: JobDescription) -> Result<(), Error> {
         changes.job_id_str = Some(job.to_string());
-        let request = rpc::job_description::encode(&changes, self.protocol);
+        let request = rpc::job_description::encode(&changes, self.protocol)?;
         self.control(MessageType::REQUEST_UPDATE_JOB, &request)
             .await
     }
@@ -1287,7 +1290,7 @@ mod tests {
         }
 
         let job = BatchJob::new("#!/bin/sh\ntrue\n").held();
-        let request = rpc::job_description::encode(&job.0, slurm.protocol);
+        let request = rpc::job_description::encode(&job.0, slurm.protocol).unwrap();
         let body = slurm
             .call(
                 MessageType::REQUEST_SUBMIT_BATCH_JOB,

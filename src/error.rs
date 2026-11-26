@@ -75,6 +75,16 @@ pub enum Error {
         /// The type that came.
         got: MessageType,
     },
+    /// A job setting holds a value that Slurm would read as another, so nothing was sent. Slurm
+    /// keeps the top two values of a number to mean unset and unlimited, and cuts text at a NUL
+    /// byte.
+    #[error("cannot send {setting}: {reason}")]
+    Invalid {
+        /// The setting, named as its setter.
+        setting: &'static str,
+        /// What is wrong with the value.
+        reason: &'static str,
+    },
     /// The answer does not follow the layout of its message type.
     #[error("cannot decode {message}")]
     Decode {

@@ -4,12 +4,12 @@
 use std::time::{Duration, SystemTime};
 
 use super::jobs::NICE_OFFSET;
-use crate::error::DecodeError;
+use crate::error::{DecodeError, Error};
 use crate::job::JobId;
 use crate::limit::Limit;
 use crate::listing::seconds_since_epoch;
 use crate::memory::Memory;
-use crate::pack::{NO_VAL, Pack, Unpack};
+use crate::pack::{NO_VAL, NO_VAL16, Pack, Unpack};
 use crate::protocol::Protocol;
 
 /// Slurm's `SLURM_AUTH_NOBODY`, the user and group of a request that names neither.
@@ -67,12 +67,82 @@ pub(crate) struct JobDescription {
     pub(crate) begin_time: Option<SystemTime>,
 }
 
+/// Refuses a setting whose value would reach the controller as another: one that Slurm reads as
+/// unset or unlimited, or text it would cut at a NUL byte. Slurm's commands refuse the same values.
+fn check(job: &JobDescription) -> Result<(), Error> {
+    let reserved = "Slurm reads the value as unset or unlimited";
+    let texts = [
+        ("job", &job.job_id_str),
+        ("name", &job.name),
+        ("partition", &job.partition),
+        ("account", &job.account),
+        ("comment", &job.comment),
+        ("qos", &job.qos),
+        ("script", &job.script),
+        ("error", &job.std_err),
+        ("output", &job.std_out),
+        ("submit line", &job.submit_line),
+        ("work_dir", &job.work_dir),
+    ];
+    let lists = [("environment", &job.environment), ("arguments", &job.argv)];
+    let texts = texts
+        .iter()
+        .flat_map(|(setting, text)| text.iter().map(move |text| (*setting, text)));
+    let listed = lists
+        .iter()
+        .flat_map(|(setting, list)| list.iter().map(move |text| (*setting, text)));
+    let megabytes = job.pn_min_memory.map_or(0, Memory::megabytes);
+    let cpus = u64::from(job.num_tasks.unwrap_or(1)) * job.cpus_per_task.map_or(1, u64::from);
+    let (setting, reason) = if let Some((setting, _)) =
+        texts.chain(listed).find(|(_, text)| text.contains('\0'))
+    {
+        (setting, "the text holds a NUL byte")
+    } else if job
+        .nice
+        .is_some_and(|nice| i64::from(nice).abs() > NICE_OFFSET - 3)
+    {
+        ("nice", "the value is beyond 2147483645 either way")
+    } else if matches!(job.priority, Some(Limit::Finite(NO_VAL..))) {
+        ("priority", reserved)
+    } else if job.num_tasks.is_some_and(|tasks| tasks >= NO_VAL) {
+        ("tasks", reserved)
+    } else if job.cpus_per_task.is_some_and(|cpus| cpus >= NO_VAL16) {
+        ("cpus", reserved)
+    } else if job.script.is_some() && cpus >= u64::from(NO_VAL) {
+        ("tasks", "the tasks need 4294967294 CPUs or more")
+    } else if [job.min_nodes, job.max_nodes]
+        .iter()
+        .flatten()
+        .any(|&nodes| nodes >= NO_VAL)
+    {
+        ("nodes", reserved)
+    } else if megabytes >= (1 << 63) - 2 {
+        ("memory", reserved)
+    } else if matches!(job.time_limit, Some(Limit::Finite(limit)) if limit.as_secs() / 60 >= u64::from(NO_VAL))
+    {
+        ("time_limit", reserved)
+    } else if job
+        .begin_time
+        .is_some_and(|time| time <= SystemTime::UNIX_EPOCH)
+    {
+        ("begin", "the time is not after 1970")
+    } else {
+        return Ok(());
+    };
+    Err(Error::Invalid { setting, reason })
+}
+
 /// Packs a job description.
+///
+/// # Errors
+///
+/// Fails with [`Error::Invalid`] for a setting that [`check`] refuses.
 ///
 /// # Panics
 ///
 /// Panics when a string is 4 GiB or longer.
-pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
+pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Result<Vec<u8>, Error> {
+    check(job)?;
     let v25_11 = protocol >= Protocol::V25_11;
     // sbatch states the default of each option it knows, where scontrol leaves a setting out.
     let submits = job.script.is_some();
@@ -93,11 +163,8 @@ pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
     if job.cpus_per_task.is_some() {
         bitflags |= JOB_CPUS_SET;
     }
-    let min_cpus = submits.then(|| {
-        job.num_tasks
-            .unwrap_or(1)
-            .saturating_mul(job.cpus_per_task.map_or(1, u32::from))
-    });
+    let min_cpus =
+        submits.then(|| job.num_tasks.unwrap_or(1) * job.cpus_per_task.map_or(1, u32::from));
     let tres_per_task = job.cpus_per_task.map(|cpus| {
         let separator = if v25_11 { '=' } else { ':' };
         format!("cpu{separator}{cpus}")
@@ -113,7 +180,7 @@ pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
         .map(|nice| u32::try_from(NICE_OFFSET + i64::from(nice)).expect("an i32 past the offset"));
     let time_limit = job
         .time_limit
-        .map(|limit| limit.map(|limit| u32::try_from(limit.as_secs() / 60).unwrap_or(NO_VAL - 1)));
+        .map(|limit| limit.map(|limit| u32::try_from(limit.as_secs() / 60).expect("checked")));
 
     let mut b = Pack::default();
     if v25_11 {
@@ -267,7 +334,7 @@ pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
     if v25_11 {
         b.u16(0); // segment_size
     }
-    b.into_bytes()
+    Ok(b.into_bytes())
 }
 
 /// Decodes a `RESPONSE_SUBMIT_BATCH_JOB` body into the new job's number and the words of the
@@ -345,7 +412,7 @@ mod tests {
             ..job_4()
         };
         for (protocol, hold) in sent!("hold") {
-            let ours = encode(&held, protocol);
+            let ours = encode(&held, protocol).unwrap();
             assert_eq!(first_difference(&ours, hold), None, "{protocol:?}");
         }
         let released = JobDescription {
@@ -353,7 +420,7 @@ mod tests {
             ..job_4()
         };
         for (protocol, release) in sent!("release") {
-            let ours = encode(&released, protocol);
+            let ours = encode(&released, protocol).unwrap();
             assert_eq!(first_difference(&ours, release), None, "{protocol:?}");
         }
     }
@@ -374,7 +441,7 @@ mod tests {
             ..job_4()
         };
         for (protocol, update) in sent!("update") {
-            let ours = encode(&changed, protocol);
+            let ours = encode(&changed, protocol).unwrap();
             assert_eq!(first_difference(&ours, update), None, "{protocol:?}");
         }
     }
@@ -460,14 +527,14 @@ mod tests {
                 std_err: Some("align-%j.err".into()),
                 ..JobDescription::default()
             };
-            let ours = encode(&job, protocol);
+            let ours = encode(&job, protocol).unwrap();
             assert_eq!(first_difference(&ours, submit), None, "{protocol:?}");
         }
     }
 
     /// The bytes of a description, or `None` for one that is refused.
     fn sent(job: &JobDescription, protocol: Protocol) -> Option<Vec<u8>> {
-        Some(encode(job, protocol))
+        encode(job, protocol).ok()
     }
 
     /// Each setting with a run of values that covers the ends of its range, where Slurm keeps
