@@ -1,0 +1,48 @@
+//! A client for the Slurm workload manager that speaks Slurm's own RPC protocol to slurmctld, as
+//! squeue, sinfo and scontrol do. It needs no Slurm library or command. It frames its own messages
+//! and asks the local munged or SACK socket for the credential that signs each one.
+//!
+//! [`Config::discover`] reads slurm.conf, and a [`Client`] makes the calls. Each call returns typed
+//! records that hold every field Slurm sends.
+//!
+//! # Examples
+//!
+//! ```no_run
+//! # async fn show() -> Result<(), slurm_client::Error> {
+//! use slurm_client::{Client, Config};
+//!
+//! let slurm = Client::connect(Config::discover()?).await?;
+//! for partition in slurm.partitions().await?.records {
+//!     println!("{} {:?} {}", partition.name, partition.state, partition.nodes);
+//! }
+//! # Ok(())
+//! # }
+//! ```
+
+mod auth;
+mod client;
+mod conf;
+mod error;
+mod frame;
+mod hostlist;
+mod limit;
+mod listing;
+mod memory;
+mod message;
+mod pack;
+mod partition;
+mod protocol;
+mod rpc;
+
+pub use auth::Auth;
+pub use client::{Client, Config};
+pub use error::{DecodeError, Error, ReturnCode};
+pub use hostlist::{Hostlist, HostlistError};
+pub use limit::Limit;
+pub use listing::Listing;
+pub use memory::Memory;
+pub use message::MessageType;
+pub use partition::{
+    JobDefault, Oversubscribe, Partition, PartitionFlags, PartitionState, PreemptMode,
+};
+pub use protocol::Protocol;
