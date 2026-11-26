@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use slurm_client::{
     Auth, Client, Config, Error, JobBaseState, JobId, Limit, MailFlags, Memory, NodeBaseState,
-    Oversubscribe, PartitionFlags, PartitionState, ReservationFlags, StateReason, Uid,
+    Oversubscribe, PartitionFlags, PartitionState, ReservationFlags, StateReason, StepId, Uid,
 };
 
 async fn slurm() -> Client {
@@ -182,4 +182,37 @@ async fn the_reservation_is_as_created() {
         .duration_since(maint.start_time.unwrap())
         .unwrap();
     assert_eq!(length, Duration::from_hours(2));
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn the_running_job_has_a_batch_step_and_an_srun_step() {
+    let slurm = slurm().await;
+    let steps = slurm.steps().await.unwrap().records;
+    let [batch, nap] = steps.as_slice() else {
+        panic!("expected two steps, got {steps:?}");
+    };
+    assert_eq!(batch.id, StepId::Batch);
+    assert_eq!(batch.name.as_deref(), Some("batch"));
+    assert_eq!(nap.id, StepId::Number(0));
+    assert_eq!(nap.job_id, batch.job_id);
+    assert_eq!(nap.name.as_deref(), Some("nap"));
+    assert_eq!(nap.user_id, Uid(1001), "alice");
+    assert_eq!((nap.cpus, nap.tasks), (2, 1));
+    assert_eq!(nap.state.base, JobBaseState::Running);
+    assert_eq!(nap.time_limit, Some(Limit::Unlimited));
+    assert_eq!(nap.nodes.expand().unwrap(), ["cluster"]);
+    assert_eq!(nap.srun_host.as_deref(), Some("cluster"));
+    assert_eq!(
+        nap.submit_line.as_deref(),
+        Some("srun --job-name=nap sleep 3600")
+    );
+    assert_eq!(
+        nap.tres_alloc.as_ref().unwrap().count_of("mem").unwrap(),
+        Some(100)
+    );
+    assert_eq!(
+        nap.tres_per_task.as_ref().unwrap().count_of("cpu").unwrap(),
+        Some(2)
+    );
 }

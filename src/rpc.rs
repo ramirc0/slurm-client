@@ -7,6 +7,7 @@ pub(crate) mod licenses;
 pub(crate) mod nodes;
 pub(crate) mod partitions;
 pub(crate) mod reservations;
+pub(crate) mod steps;
 
 use crate::error::{DecodeError, ReturnCode};
 use crate::pack::Unpack;

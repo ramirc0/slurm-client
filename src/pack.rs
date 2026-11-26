@@ -11,7 +11,7 @@ const FLOAT_MULT: f64 = 1_000_000.0;
 
 const NO_VAL16: u16 = 0xfffe;
 const INFINITE16: u16 = 0xffff;
-const NO_VAL: u32 = 0xffff_fffe;
+pub(crate) const NO_VAL: u32 = 0xffff_fffe;
 const INFINITE: u32 = 0xffff_ffff;
 const NO_VAL64: u64 = 0xffff_ffff_ffff_fffe;
 

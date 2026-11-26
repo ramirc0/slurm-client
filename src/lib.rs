@@ -38,6 +38,7 @@ mod partition;
 mod protocol;
 mod reservation;
 mod rpc;
+mod step;
 mod tres;
 mod user;
 
@@ -61,5 +62,6 @@ pub use partition::{
 };
 pub use protocol::Protocol;
 pub use reservation::{Reservation, ReservationFlags, ReservedCores};
+pub use step::{Step, StepId};
 pub use tres::{Tres, TresCount, TresError};
 pub use user::{Gid, Uid};

@@ -4,7 +4,7 @@ expression: "decode(FIXTURE, Protocol::V23_11).unwrap()"
 ---
 Listing {
     updated: SystemTime {
-        tv_sec: 1795677438,
+        tv_sec: 1795677619,
         tv_nsec: 0,
     },
     records: [
@@ -56,31 +56,31 @@ Listing {
             nice: 0,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795677432,
+                    tv_sec: 1795677614,
                     tv_nsec: 0,
                 },
             ),
             eligible_time: Some(
                 SystemTime {
-                    tv_sec: 1795677432,
+                    tv_sec: 1795677614,
                     tv_nsec: 0,
                 },
             ),
             accrue_time: Some(
                 SystemTime {
-                    tv_sec: 1795677432,
+                    tv_sec: 1795677614,
                     tv_nsec: 0,
                 },
             ),
             start_time: Some(
                 SystemTime {
-                    tv_sec: 1795677435,
+                    tv_sec: 1795677617,
                     tv_nsec: 0,
                 },
             ),
             end_time: Some(
                 SystemTime {
-                    tv_sec: 1795678635,
+                    tv_sec: 1795678817,
                     tv_nsec: 0,
                 },
             ),
@@ -89,7 +89,7 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795677435,
+                    tv_sec: 1795677617,
                     tv_nsec: 0,
                 },
             ),
@@ -163,13 +163,13 @@ Listing {
                         2,
                     ],
                     cpus_used: [
-                        0,
+                        2,
                     ],
                     memory_allocated: [
                         100,
                     ],
                     memory_used: [
-                        0,
+                        100,
                     ],
                     sockets_per_node: [
                         4,
@@ -356,7 +356,7 @@ Listing {
             nice: 5,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795677432,
+                    tv_sec: 1795677614,
                     tv_nsec: 0,
                 },
             ),
@@ -369,7 +369,7 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795677432,
+                    tv_sec: 1795677614,
                     tv_nsec: 0,
                 },
             ),
@@ -566,7 +566,7 @@ Listing {
             nice: 0,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795677432,
+                    tv_sec: 1795677614,
                     tv_nsec: 0,
                 },
             ),
@@ -579,7 +579,7 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795677432,
+                    tv_sec: 1795677614,
                     tv_nsec: 0,
                 },
             ),

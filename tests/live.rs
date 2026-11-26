@@ -9,7 +9,7 @@ use std::time::Duration;
 use serde_json::Value;
 use slurm_client::{
     Client, Config, ExitCode, Job, JobBaseState, JobId, Limit, Memory, NodeBaseState, NodeState,
-    Oversubscribe, Partition, PartitionFlags, PartitionState, Uid,
+    Oversubscribe, Partition, PartitionFlags, PartitionState, Step, Uid,
 };
 
 /// The JSON a Slurm command prints.
@@ -732,4 +732,133 @@ async fn reservations_match_scontrol() {
                 .unwrap_or_else(|error| panic!("{name}: {error}"));
         }
     }
+}
+
+#[tokio::test]
+#[ignore = "needs a live slurmctld"]
+async fn steps_match_scontrol() {
+    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let steps = slurm.steps().await.unwrap().records;
+    let shown = json("scontrol", &["show", "steps", "--json"]);
+    let shown = shown["steps"].as_array().unwrap();
+    let mut compared = 0;
+    for step in &steps {
+        let id = match step.het_component {
+            Some(component) => format!("{}.{}+{component}", step.job_id, step.id),
+            None => format!("{}.{}", step.job_id, step.id),
+        };
+        // The two snapshots are moments apart, so a step may be in one only.
+        let Some(shown) = shown.iter().find(|shown| shown["id"] == id.as_str()) else {
+            continue;
+        };
+        assert_step_matches_scontrol(step, shown, &id);
+        compared += 1;
+    }
+    assert!(
+        compared * 10 >= steps.len() * 9,
+        "compared {compared} of {}",
+        steps.len()
+    );
+}
+
+fn assert_step_matches_scontrol(step: &Step, shown: &Value, id: &str) {
+    assert_eq!(
+        step.array_job_id.map_or(0, |job| job.0),
+        shown["array"]["job_id"],
+        "{id}"
+    );
+    assert_eq!(
+        step.array_task_id.unwrap_or(u32::MAX - 1),
+        shown["array"]["task_id"],
+        "{id}"
+    );
+    assert_eq!(text(step.cluster.as_ref()), shown["cluster"], "{id}");
+    assert_eq!(text(step.container.as_ref()), shown["container"], "{id}");
+    assert_eq!(
+        text(step.container_id.as_ref()),
+        shown["container_id"],
+        "{id}"
+    );
+    for (frequency, name) in [
+        (step.cpu_frequency_min, "min"),
+        (step.cpu_frequency_max, "max"),
+        (step.cpu_frequency_governor, "governor"),
+    ] {
+        assert_eq!(
+            frequency.unwrap_or(0),
+            shown["cpu"]["frequency"][name]["number"],
+            "{id} {name}"
+        );
+    }
+    let per = &shown["tres"]["per"];
+    assert_eq!(text(step.cpus_per_tres.as_ref()), per["cpu"], "{id}");
+    assert_eq!(text(step.mem_per_tres.as_ref()), per["memory"], "{id}");
+    assert_eq!(text(step.tres_per_step.as_ref()), per["step"], "{id}");
+    assert_eq!(text(step.tres_per_node.as_ref()), per["node"], "{id}");
+    assert_eq!(text(step.tres_per_socket.as_ref()), per["socket"], "{id}");
+    assert_eq!(text(step.tres_per_task.as_ref()), per["task"], "{id}");
+    assert_eq!(
+        text(step.tres_alloc.as_ref()),
+        shown["tres"]["allocation"],
+        "{id}"
+    );
+    assert_eq!(
+        text(step.tres_bind.as_ref()),
+        shown["tres"]["binding"],
+        "{id}"
+    );
+    assert_eq!(
+        text(step.tres_freq.as_ref()),
+        shown["tres"]["frequency"],
+        "{id}"
+    );
+    for tres in [
+        &step.tres_alloc,
+        &step.cpus_per_tres,
+        &step.mem_per_tres,
+        &step.tres_per_step,
+        &step.tres_per_node,
+        &step.tres_per_socket,
+        &step.tres_per_task,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        tres.counts()
+            .unwrap_or_else(|error| panic!("{id}: {error}"));
+    }
+    assert_eq!(text(step.name.as_ref()), shown["name"], "{id}");
+    assert_eq!(text(step.network.as_ref()), shown["network"], "{id}");
+    assert_eq!(step.nodes.as_str(), shown["nodes"], "{id}");
+    assert_eq!(
+        step.nodes.expand().unwrap().len(),
+        step.node_indices.len(),
+        "{id}"
+    );
+    assert_eq!(step.cpus, shown["number_cpus"], "{id}");
+    assert_eq!(step.tasks, shown["number_tasks"], "{id}");
+    assert_eq!(text(step.partition.as_ref()), shown["partition"], "{id}");
+    assert_eq!(
+        text(step.reserved_ports.as_ref()),
+        shown["reserved_ports"],
+        "{id}"
+    );
+    assert_eq!(
+        seconds(step.start_time),
+        shown["time"]["start"]["number"],
+        "{id}"
+    );
+    assert_eq!(
+        minutes(step.time_limit),
+        limit(&shown["time"]["limit"]),
+        "{id}"
+    );
+    assert_eq!(text(step.srun_host.as_ref()), shown["srun"]["host"], "{id}");
+    assert_eq!(step.srun_pid, shown["srun"]["pid"], "{id}");
+    assert_eq!(job_state_name(step.state.base), shown["state"][0], "{id}");
+    assert_eq!(
+        text(step.submit_line.as_ref()),
+        shown["submit_line"],
+        "{id}"
+    );
 }

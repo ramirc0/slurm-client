@@ -5,13 +5,12 @@ use crate::error::DecodeError;
 use crate::gres::Gres;
 use crate::listing::{Listing, instant};
 use crate::node::{Energy, ExternalSensors, Node, NodeBaseState, NodeState, NodeStateFlags};
-use crate::pack::{Pack, Unpack};
+use crate::pack::{NO_VAL, Pack, Unpack};
 use crate::protocol::Protocol;
 use crate::tres::Tres;
 use crate::user::Uid;
 
 const NODE_STATE_BASE: u32 = 0xf;
-const NO_VAL: u32 = 0xffff_fffe;
 
 /// The select plugins whose node data this crate decodes. Both pack the same fields.
 const SELECT_LINEAR: u32 = 102;

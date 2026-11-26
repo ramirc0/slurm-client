@@ -16,6 +16,7 @@ use crate::node::Node;
 use crate::partition::Partition;
 use crate::protocol::Protocol;
 use crate::reservation::Reservation;
+use crate::step::Step;
 use crate::user::Uid;
 use crate::{conf, frame, rpc};
 
@@ -337,6 +338,31 @@ impl Client {
             .await?;
         rpc::partitions::decode(&body, self.protocol)
             .map_err(|source| Error::Decode { message, source })
+    }
+
+    /// Every step of every job, the batch scripts included.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers, it refuses, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// for step in slurm.steps().await?.records {
+    ///     println!("{}.{} has run for {:?}", step.job_id, step.id, step.run_time);
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn steps(&self) -> Result<Listing<Step>, Error> {
+        let message = MessageType::RESPONSE_JOB_STEP_INFO;
+        let request = rpc::steps::request(self.protocol);
+        let body = self
+            .call(MessageType::REQUEST_JOB_STEP_INFO, &request, message)
+            .await?;
+        rpc::steps::decode(&body, self.protocol).map_err(|source| Error::Decode { message, source })
     }
 
     /// Every reservation.
@@ -678,6 +704,12 @@ mod tests {
                 MessageType::REQUEST_RESERVATION_INFO,
                 rpc::reservations::request(slurm.protocol),
                 MessageType::RESPONSE_RESERVATION_INFO,
+            ),
+            (
+                "steps",
+                MessageType::REQUEST_JOB_STEP_INFO,
+                rpc::steps::request(slurm.protocol),
+                MessageType::RESPONSE_JOB_STEP_INFO,
             ),
         ];
         std::fs::create_dir_all("fixtures").unwrap();

@@ -12,12 +12,11 @@ use crate::job::{
 };
 use crate::listing::{Listing, instant};
 use crate::memory::Memory;
-use crate::pack::{Pack, Unpack};
+use crate::pack::{NO_VAL, Pack, Unpack};
 use crate::protocol::Protocol;
 use crate::tres::Tres;
 use crate::user::{Gid, Uid};
 
-const NO_VAL: u32 = 0xffff_fffe;
 const JOB_STATE_BASE: u32 = 0xff;
 /// What Slurm adds to a nice value and to a site factor, so both pack as unsigned.
 const NICE_OFFSET: i64 = 0x8000_0000;
@@ -77,15 +76,15 @@ fn seconds(seconds: u32) -> Duration {
     Duration::from_secs(u64::from(seconds))
 }
 
-fn minutes(minutes: u32) -> Duration {
+pub(super) fn minutes(minutes: u32) -> Duration {
     Duration::from_secs(u64::from(minutes) * 60)
 }
 
-fn nonzero<T: Default + PartialEq>(value: T) -> Option<T> {
+pub(super) fn nonzero<T: Default + PartialEq>(value: T) -> Option<T> {
     Some(value).filter(|value| *value != T::default())
 }
 
-fn state(job_state: u32) -> JobState {
+pub(super) fn state(job_state: u32) -> JobState {
     JobState {
         base: match job_state & JOB_STATE_BASE {
             0 => JobBaseState::Pending,
