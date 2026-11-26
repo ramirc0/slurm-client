@@ -1,0 +1,242 @@
+//! slurmdbd's persistent connection: one handshake, then requests and replies without headers.
+
+use std::io;
+use std::time::Duration;
+
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
+
+use super::{Client, credential};
+use crate::error::{DecodeError, Error, ReturnCode};
+use crate::frame::{self, MAX_LEN};
+use crate::message::MessageType;
+use crate::pack::{Pack, Unpack};
+use crate::protocol::Protocol;
+use crate::rpc;
+use crate::tres::TresKind;
+
+/// A connection to slurmdbd, which holds what the cluster's jobs used. Each call sends one request
+/// on it and waits for the reply, so calls take `&mut self`.
+///
+/// # Examples
+///
+/// ```no_run
+/// # async fn show() -> Result<(), slurm_client::Error> {
+/// use slurm_client::{Client, Config};
+///
+/// let slurm = Client::connect(Config::discover()?).await?;
+/// let mut accounting = slurm.accounting().await?;
+/// println!("slurmdbd tracks {} resources", accounting.tres().await?.len());
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Debug)]
+pub struct Accounting {
+    stream: TcpStream,
+    address: String,
+    protocol: Protocol,
+    timeout: Duration,
+}
+
+impl Client {
+    /// Opens a connection to slurmdbd, at the first of its addresses that answers.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the configuration names no slurmdbd, none answers, or it refuses the
+    /// connection.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// let mut accounting = slurm.accounting().await?;
+    /// for resource in accounting.tres().await? {
+    ///     println!("{}: {}", resource.id, resource.kind);
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn accounting(&self) -> Result<Accounting, Error> {
+        if self.config.accounting.is_empty() {
+            return Err(Error::NoAccounting);
+        }
+        let message = MessageType::PERSIST_INIT;
+        let body = rpc::accounting::init(self.config.cluster.as_deref(), self.protocol);
+        let hash = frame::hash(message, &body);
+        let issue = credential::credential(&self.config.auth, self.protocol, &hash);
+        let credential = tokio::time::timeout(self.config.timeout, issue)
+            .await
+            .map_err(|_| Error::Credential {
+                socket: self.config.auth.socket().to_owned(),
+                reason: format!("no reply within {:?}", self.config.timeout),
+            })??;
+        let request = frame::persistent_request(self.protocol, message, &credential, &body);
+
+        let mut failures = Vec::new();
+        for address in &self.config.accounting {
+            let opened = tokio::time::timeout(self.config.timeout, open(address, &request)).await;
+            let (stream, reply) = match opened {
+                Ok(Ok(opened)) => opened,
+                Ok(Err(error)) => {
+                    failures.push(format!("{address}: {error}"));
+                    continue;
+                }
+                Err(_) => {
+                    failures.push(format!(
+                        "{address}: no reply within {:?}",
+                        self.config.timeout
+                    ));
+                    continue;
+                }
+            };
+            let accounting = Accounting {
+                stream,
+                address: address.clone(),
+                protocol: self.protocol,
+                timeout: self.config.timeout,
+            };
+            accepted(&reply, MessageType::PERSIST_RC)?;
+            return Ok(accounting);
+        }
+        Err(Error::Unreachable(failures))
+    }
+}
+
+/// Connects, sends the framed handshake and reads the reply.
+async fn open(address: &str, request: &[u8]) -> io::Result<(TcpStream, Vec<u8>)> {
+    let mut stream = TcpStream::connect(address).await?;
+    stream.write_all(request).await?;
+    let reply = read(&mut stream).await?;
+    Ok((stream, reply))
+}
+
+/// Reads one length-prefixed message.
+async fn read(stream: &mut TcpStream) -> io::Result<Vec<u8>> {
+    let len = stream.read_u32().await? as usize;
+    if len > MAX_LEN {
+        return Err(io::Error::other(format!("a {len}-byte reply is too large")));
+    }
+    let mut reply = vec![0; len];
+    stream.read_exact(&mut reply).await?;
+    Ok(reply)
+}
+
+/// The body of a reply of type `expected`. A `PERSIST_RC` with a nonzero code is slurmdbd's refusal.
+fn accepted(reply: &[u8], expected: MessageType) -> Result<&[u8], Error> {
+    let decode = |source: DecodeError| Error::Decode {
+        message: expected,
+        source,
+    };
+    let mut unpack = Unpack::new(reply);
+    let got = MessageType(unpack.u16().map_err(decode)?);
+    let body = &reply[unpack.offset()..];
+    if got == MessageType::PERSIST_RC {
+        let verdict = rpc::accounting::verdict(body).map_err(decode)?;
+        if verdict.code != ReturnCode(0) {
+            return Err(Error::Slurmdbd {
+                code: verdict.code,
+                comment: verdict.comment.unwrap_or_default(),
+            });
+        }
+    }
+    if got != expected {
+        return Err(Error::Unexpected { expected, got });
+    }
+    Ok(body)
+}
+
+impl Accounting {
+    /// Sends one request and returns the body of the reply, which must be of type `expected`.
+    pub(super) async fn call(
+        &mut self,
+        message: MessageType,
+        body: &[u8],
+        expected: MessageType,
+    ) -> Result<Vec<u8>, Error> {
+        let mut request = Pack::default();
+        let len = u32::try_from(body.len() + 2).expect("under 4 GiB");
+        request.u32(len).u16(message.0).raw(body);
+        let request = request.into_bytes();
+        let unreachable =
+            |reason: String| Error::Unreachable(vec![format!("{}: {reason}", self.address)]);
+        let round_trip = async {
+            self.stream.write_all(&request).await?;
+            read(&mut self.stream).await
+        };
+        let reply = tokio::time::timeout(self.timeout, round_trip)
+            .await
+            .map_err(|_| unreachable(format!("no reply within {:?}", self.timeout)))?
+            .map_err(|error| unreachable(error.to_string()))?;
+        accepted(&reply, expected).map(<[u8]>::to_vec)
+    }
+
+    /// Every kind of trackable resource slurmdbd knows, deleted ones included, because old jobs
+    /// can hold a resource that was deleted since.
+    ///
+    /// # Errors
+    ///
+    /// Fails when slurmdbd does not answer, it refuses, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// let mut accounting = slurm.accounting().await?;
+    /// let resources = accounting.tres().await?;
+    /// let gpu = resources.iter().find(|resource| resource.name.as_deref() == Some("gpu"));
+    /// println!("GPUs are resource {:?}", gpu.map(|gpu| gpu.id));
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn tres(&mut self) -> Result<Vec<TresKind>, Error> {
+        let message = MessageType::DBD_GOT_TRES;
+        let request = rpc::accounting::tres_request(self.protocol);
+        let body = self
+            .call(MessageType::DBD_GET_TRES, &request, message)
+            .await?;
+        let (resources, code) = rpc::accounting::tres(&body, self.protocol)
+            .map_err(|source| Error::Decode { message, source })?;
+        if code != ReturnCode(0) {
+            return Err(Error::Slurm(code));
+        }
+        Ok(resources)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reply(message: MessageType, body: &[u8]) -> Vec<u8> {
+        let mut reply = Pack::default();
+        reply.u16(message.0).raw(body);
+        reply.into_bytes()
+    }
+
+    fn verdict(code: u32) -> Vec<u8> {
+        let mut body = Pack::default();
+        body.str(Some("who are you")).u16(0).u32(code).u16(0);
+        reply(MessageType::PERSIST_RC, &body.into_bytes())
+    }
+
+    #[test]
+    fn a_reply_of_the_expected_type_gives_its_body() {
+        let got = reply(MessageType::DBD_GOT_TRES, b"body");
+        assert_eq!(accepted(&got, MessageType::DBD_GOT_TRES).unwrap(), b"body");
+        assert!(accepted(&verdict(0), MessageType::PERSIST_RC).is_ok());
+    }
+
+    #[test]
+    fn refusals_and_wrong_replies_are_typed_errors() {
+        let refused = accepted(&verdict(2), MessageType::DBD_GOT_TRES).unwrap_err();
+        assert_eq!(
+            refused.to_string(),
+            format!("slurmdbd: {}: who are you", ReturnCode(2))
+        );
+        let bare = accepted(&verdict(0), MessageType::DBD_GOT_TRES).unwrap_err();
+        assert!(matches!(bare, Error::Unexpected { .. }));
+        let cut = accepted(&[5], MessageType::DBD_GOT_TRES).unwrap_err();
+        assert!(matches!(cut, Error::Decode { .. }));
+    }
+}

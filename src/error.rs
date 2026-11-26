@@ -52,6 +52,17 @@ pub enum Error {
     /// The server answered with an error code.
     #[error("{0}")]
     Slurm(ReturnCode),
+    /// The configuration names no slurmdbd.
+    #[error("the configuration names no slurmdbd")]
+    NoAccounting,
+    /// slurmdbd refused, with its own words for why.
+    #[error("slurmdbd: {code}: {comment}")]
+    Slurmdbd {
+        /// The error code.
+        code: ReturnCode,
+        /// slurmdbd's comment.
+        comment: String,
+    },
     /// The server answered with another message than the call expects.
     #[error("expected {expected}, got {got}")]
     Unexpected {

@@ -47,7 +47,7 @@ mod tres;
 mod user;
 
 pub use auth::Auth;
-pub use client::{Client, Config};
+pub use client::{Accounting, Client, Config};
 pub use configuration::{Configuration, PluginSettings};
 pub use error::{DecodeError, Error, ReturnCode};
 pub use gres::{Gres, GresEntry, GresError};
@@ -74,5 +74,5 @@ pub use statistics::{
     SchedulerStatistics, Statistics, UserStatistics,
 };
 pub use step::{Step, StepId};
-pub use tres::{Tres, TresCount, TresError};
+pub use tres::{Tres, TresCount, TresError, TresKind};
 pub use user::{Gid, Uid};

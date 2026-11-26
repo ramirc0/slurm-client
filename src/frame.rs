@@ -37,6 +37,11 @@ pub(crate) fn hash(message: MessageType, body: &[u8]) -> [u8; 33] {
     hash
 }
 
+/// Header flags of the message that opens a persistent connection to slurmdbd: its credential is
+/// good for any recipient, and the message type is written before the header too.
+const GLOBAL_AUTH_KEY: u16 = 1;
+const SLURMDBD_CONNECTION: u16 = 1 << 1;
+
 /// Frames a request to slurmctld.
 ///
 /// # Panics
@@ -49,8 +54,45 @@ pub(crate) fn request(
     body: &[u8],
 ) -> Vec<u8> {
     let mut rest = Pack::default();
-    rest.u16(protocol.number())
-        .u16(0)
+    header(&mut rest, protocol, 0, message, credential, body);
+    let rest = rest.into_bytes();
+    let mut frame = Pack::default();
+    frame.mem(&rest);
+    frame.into_bytes()
+}
+
+/// Frames the message that opens a persistent connection to slurmdbd.
+///
+/// # Panics
+///
+/// Panics when the body is 4 GiB or longer.
+pub(crate) fn persistent_request(
+    protocol: Protocol,
+    message: MessageType,
+    credential: &Credential,
+    body: &[u8],
+) -> Vec<u8> {
+    let mut rest = Pack::default();
+    rest.u16(message.0);
+    let flags = GLOBAL_AUTH_KEY | SLURMDBD_CONNECTION;
+    header(&mut rest, protocol, flags, message, credential, body);
+    let rest = rest.into_bytes();
+    let mut frame = Pack::default();
+    frame.mem(&rest);
+    frame.into_bytes()
+}
+
+/// Writes a message's header, its credential and its body.
+fn header(
+    pack: &mut Pack,
+    protocol: Protocol,
+    flags: u16,
+    message: MessageType,
+    credential: &Credential,
+    body: &[u8],
+) {
+    pack.u16(protocol.number())
+        .u16(flags)
         .u16(message.0)
         .u32(u32::try_from(body.len()).expect("under 4 GiB"))
         // No forwarding, no returned replies and no origin address.
@@ -60,10 +102,6 @@ pub(crate) fn request(
         .u32(credential.plugin)
         .str(Some(&credential.token))
         .raw(body);
-    let rest = rest.into_bytes();
-    let mut frame = Pack::default();
-    frame.mem(&rest);
-    frame.into_bytes()
 }
 
 /// Strips the header and any credential from a reply, without its length prefix, and gives its type

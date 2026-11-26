@@ -1,7 +1,10 @@
 //! The client: where the servers are, how to sign requests, and one method per call.
 
+mod accounting;
 mod credential;
 mod exchange;
+
+pub use accounting::Accounting;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -47,6 +50,11 @@ pub struct Config {
     pub controllers: Vec<String>,
     /// The daemon that issues credentials.
     pub auth: Auth,
+    /// slurmdbd's `host:port` addresses, primary first. Empty when the site keeps no accounting
+    /// there.
+    pub accounting: Vec<String>,
+    /// The cluster's name, which slurmdbd files its records under.
+    pub cluster: Option<String>,
     /// The protocol version to speak. `None` asks the controller which one it accepts, which costs
     /// a round trip, and each version it rejects logs an error there.
     pub protocol: Option<Protocol>,
@@ -56,7 +64,7 @@ pub struct Config {
 
 impl Config {
     /// A configuration for the controllers at `controllers`, primary first, with Slurm's default
-    /// timeout of ten seconds and no fixed protocol version.
+    /// timeout of ten seconds, no fixed protocol version and no accounting.
     ///
     /// # Examples
     ///
@@ -71,6 +79,8 @@ impl Config {
         Self {
             controllers,
             auth,
+            accounting: Vec::new(),
+            cluster: None,
             protocol: None,
             timeout: Duration::from_secs(10),
         }
@@ -99,11 +109,14 @@ impl Config {
             path: path.clone(),
             source,
         })?;
-        let (controllers, auth) = conf::parse(&text);
-        if controllers.is_empty() {
+        let conf = conf::parse(&text);
+        if conf.controllers.is_empty() {
             return Err(Error::NoController(path));
         }
-        Ok(Self::new(controllers, auth))
+        let mut config = Self::new(conf.controllers, conf.auth);
+        config.accounting = conf.accounting;
+        config.cluster = conf.cluster;
+        Ok(config)
     }
 }
 
@@ -845,6 +858,18 @@ mod tests {
         std::fs::create_dir_all("fixtures").unwrap();
         for (name, message, request, expected) in calls {
             let body = slurm.call(message, &request, expected).await.unwrap();
+            std::fs::write(format!("fixtures/{name}.bin"), body).unwrap();
+        }
+
+        let mut accounting = slurm.accounting().await.unwrap();
+        let calls = [(
+            "accounting-tres",
+            MessageType::DBD_GET_TRES,
+            rpc::accounting::tres_request(slurm.protocol),
+            MessageType::DBD_GOT_TRES,
+        )];
+        for (name, message, request, expected) in calls {
+            let body = accounting.call(message, &request, expected).await.unwrap();
             std::fs::write(format!("fixtures/{name}.bin"), body).unwrap();
         }
     }

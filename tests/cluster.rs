@@ -316,3 +316,32 @@ async fn the_configuration_is_slurm_conf() {
     assert!(configuration.boot_time.is_some());
     assert!(configuration.next_job_id >= 6);
 }
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn slurmdbd_lists_the_trackable_resources() {
+    let slurm = slurm().await;
+    let mut accounting = slurm.accounting().await.unwrap();
+    let resources = accounting.tres().await.unwrap();
+    let named: Vec<(u32, &str)> = resources
+        .iter()
+        .take(4)
+        .map(|resource| (resource.id, resource.kind.as_str()))
+        .collect();
+    assert_eq!(named, [(1, "cpu"), (2, "mem"), (3, "energy"), (4, "node")]);
+    let disk = resources.iter().find(|resource| resource.kind == "fs");
+    assert_eq!(disk.unwrap().name.as_deref(), Some("disk"));
+    // The connection serves a second request.
+    assert_eq!(accounting.tres().await.unwrap(), resources);
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn a_client_without_slurmdbd_addresses_has_no_accounting() {
+    let mut config = Config::discover().unwrap();
+    assert_eq!(config.accounting, ["cluster:6819"]);
+    assert_eq!(config.cluster.as_deref(), Some("test"));
+    config.accounting.clear();
+    let slurm = Client::connect(config).await.unwrap();
+    assert!(matches!(slurm.accounting().await, Err(Error::NoAccounting)));
+}

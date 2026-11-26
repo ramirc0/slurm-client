@@ -314,6 +314,10 @@ impl Pack {
         self.raw(&value.to_be_bytes())
     }
 
+    pub(crate) fn u64(&mut self, value: u64) -> &mut Self {
+        self.raw(&value.to_be_bytes())
+    }
+
     /// Appends a `time_t`.
     pub(crate) fn time(&mut self, value: i64) -> &mut Self {
         self.raw(&value.to_be_bytes())

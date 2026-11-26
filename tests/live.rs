@@ -1306,3 +1306,31 @@ async fn the_configuration_matches_scontrol() {
     };
     assert_eq!(suspend_time, shown("SuspendTime"));
 }
+
+#[tokio::test]
+#[ignore = "needs a live slurmctld"]
+async fn accounting_tres_match_sacctmgr() {
+    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let resources = slurm.accounting().await.unwrap().tres().await.unwrap();
+    let output = Command::new("sacctmgr")
+        .args([
+            "--noheader",
+            "--parsable2",
+            "show",
+            "tres",
+            "format=id,type,name",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "sacctmgr failed");
+    let shown = String::from_utf8(output.stdout).unwrap();
+    // sacctmgr leaves out deleted resources, so each one it shows must be among those decoded.
+    for line in shown.lines() {
+        let found = resources.iter().any(|resource| {
+            let name = resource.name.as_deref().unwrap_or_default();
+            format!("{}|{}|{name}", resource.id, resource.kind) == line
+        });
+        assert!(found, "{line} is not among {resources:?}");
+    }
+    assert!(resources.len() >= shown.lines().count());
+}

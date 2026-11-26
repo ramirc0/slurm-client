@@ -42,6 +42,35 @@ pub struct TresCount<'a> {
     pub count: u64,
 }
 
+/// One kind of trackable resource, as slurmdbd defines it. Accounting records name resources by
+/// `id`, as in `1=8,2=16000,1001=2`.
+///
+/// # Examples
+///
+/// ```no_run
+/// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+/// let mut accounting = slurm.accounting().await?;
+/// for resource in accounting.tres().await? {
+///     println!("{} is {}/{:?}", resource.id, resource.kind, resource.name);
+/// }
+/// # Ok(())
+/// # }
+/// ```
+#[non_exhaustive]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct TresKind {
+    /// The number that accounting records use for the resource.
+    pub id: u32,
+    /// The resource's type, such as `cpu`, `mem` or `gres`.
+    pub kind: String,
+    /// The resource's name within its type, such as `gpu` for `gres/gpu`.
+    pub name: Option<String>,
+    /// How much of it the cluster has, when slurmdbd reports that.
+    pub count: Option<u64>,
+    /// How many seconds of it were allocated, in a usage report.
+    pub allocated_seconds: u64,
+}
+
 /// A TRES list with a count that does not parse.
 ///
 /// # Examples
