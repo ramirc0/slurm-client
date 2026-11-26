@@ -1,0 +1,4 @@
+job 4050175 efficiency-demo Completed
+  cores   2 for 76 s
+  CPU     75 s of 152 core-seconds, 49.6%
+  memory  411 MiB of 1024 MiB, 40%
