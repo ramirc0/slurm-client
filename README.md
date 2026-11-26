@@ -8,7 +8,7 @@ A Rust client for the Slurm workload manager that speaks Slurm's own RPC protoco
 
 Each call returns typed records that hold every field Slurm sends. Unset values are `None`, and Slurm's "infinite" is `Limit::Unlimited`.
 
-The client speaks two versions of the protocol. Slurm 25.11's serves controllers from 25.11 on, and Slurm 23.11's serves those from 23.11 through 25.05. `Client::connect` tries the newer one first. A field that only one version sends is `None` or empty under the other. It reads partitions, nodes, jobs, job steps, reservations and licenses. It also reads job priorities, fair-share data, the controller's statistics and the cluster configuration. From slurmdbd it reads the trackable resources, the associations with their limits, and the accounting records of jobs with their steps. It also acts on jobs: cancel, signal, hold, release, requeue, suspend, resume and update.
+The client speaks two versions of the protocol. Slurm 25.11's serves controllers from 25.11 on, and Slurm 23.11's serves those from 23.11 through 25.05. `Client::connect` tries the newer one first. A field that only one version sends is `None` or empty under the other. It reads partitions, nodes, jobs, job steps, reservations and licenses. It also reads job priorities, fair-share data, the controller's statistics and the cluster configuration. From slurmdbd it reads the trackable resources, the associations with their limits, and the accounting records of jobs with their steps. It also acts on jobs: cancel, signal, hold, release, requeue, suspend, resume and update. It submits batch jobs.
 
 ## Getting Started
 
@@ -69,12 +69,25 @@ slurm.release(job).await?;
 slurm.cancel(job).await?;
 ```
 
+`Client::submit` sends what `sbatch` sends for the same options. The job starts in the caller's working directory with the caller's environment, unless the `BatchJob` names others. `#SBATCH` lines in the script are not read.
+
+```rust
+use slurm_client::{BatchJob, Memory};
+
+let job = BatchJob::new("#!/bin/sh\nsrun ./align reads.fq\n")
+    .name("align")
+    .partition("30mins")
+    .cpus(4)
+    .memory(Memory::PerNode(8000));
+let submitted = slurm.submit(&job).await?;
+```
+
 Tests come in five sets.
 
 ```
 just check                # format, lint, docs, unit tests
 just cluster-check        # tests inside a private one-node cluster in Docker
-just cluster-control-check  # job control, in a private cluster of its own
+just cluster-control-check  # job control and submit, in a private cluster of its own
 just live-check           # read-only comparison against this host's cluster
 just cluster-live-check   # the same comparison inside the private cluster
 just anchors-check        # the three cluster recipes, for Slurm 23.11 and 25.11
@@ -82,7 +95,7 @@ just anchors-check        # the three cluster recipes, for Slurm 23.11 and 25.11
 
 The cluster recipes take a Slurm tag, such as `just cluster-check slurm-25-11-9-1`.
 
-`just fixtures` records reply bodies from the private cluster into `tests/fixtures/23.11`. `just fixtures slurm-25-11-9-1 25.11` records the other version's. It also records, under `requests/`, what `scontrol` and `scancel` send for each job call, and the encoders are tested against those bytes.
+`just fixtures` records reply bodies from the private cluster into `tests/fixtures/23.11`. `just fixtures slurm-25-11-9-1 25.11` records the other version's. It also records, under `requests/`, what `scontrol`, `scancel` and `sbatch` send for each job call, and the encoders are tested against those bytes.
 
 ## Help
 
