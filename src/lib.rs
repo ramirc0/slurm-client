@@ -55,6 +55,8 @@ pub use association::{Association, AssociationFlags};
 pub use auth::Auth;
 pub use client::{Accounting, Client, Config};
 pub use configuration::{Configuration, PluginSettings};
+#[cfg(fuzzing)]
+pub use decoders::every as decode_every;
 pub use error::{DecodeError, Error, JobRefusal, ReturnCode};
 pub use gres::{Gres, GresEntry, GresError};
 pub use hostlist::{Hostlist, HostlistError};

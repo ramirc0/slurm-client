@@ -15,6 +15,11 @@ check:
 live-check:
     cargo test --test live -- --ignored
 
+# Fuzz every decoder with cargo-fuzz for a number of seconds, seeded by the fixtures. A crash is saved under fuzz/artifacts.
+fuzz seconds="600" jobs="32":
+    cargo fuzz run --sanitizer none --jobs {{ jobs }} decode fuzz/corpus/decode tests/fixtures -- \
+        -max_total_time={{ seconds }} -max_len=8192 -timeout=10
+
 # Build the private cluster's image from the Slurm source at a tag, such as slurm-23-11-4-1.
 cluster-image tag="slurm-23-11-4-1":
     #!/usr/bin/env bash
