@@ -374,6 +374,11 @@ async fn slurmdbd_holds_the_jobs_and_their_steps() {
     let held = finished.tres_alloc.as_ref().unwrap();
     assert_eq!(held.count_of("1").unwrap(), Some(1), "CPUs");
     assert_eq!(held.count_of("2").unwrap(), Some(50), "memory");
+    let kinds = accounting.tres().await.unwrap();
+    let by_name = held.named(&kinds);
+    assert_eq!(by_name.count_of("cpu").unwrap(), Some(1));
+    assert_eq!(by_name.count_of("billing").unwrap(), Some(1));
+    assert_eq!(by_name.count_of("energy").unwrap(), None, "not measured");
     let [batch, quick] = finished.steps.as_slice() else {
         panic!("expected two steps, got {:?}", finished.steps);
     };

@@ -1404,13 +1404,9 @@ async fn accounting_jobs_match_sacct() {
     let ids = shown
         .iter()
         .map(|job| JobId(u32::try_from(job["job_id"].as_u64().unwrap()).unwrap()));
-    let jobs = slurm
-        .accounting()
-        .await
-        .unwrap()
-        .jobs(&JobQuery::by_id(ids))
-        .await
-        .unwrap();
+    let mut accounting = slurm.accounting().await.unwrap();
+    let jobs = accounting.jobs(&JobQuery::by_id(ids)).await.unwrap();
+    let kinds = accounting.tres().await.unwrap();
     let mut compared = 0;
     for shown in &shown {
         // The two readings are moments apart, so only a job that has ended is sure to agree.
@@ -1424,6 +1420,23 @@ async fn accounting_jobs_match_sacct() {
             continue;
         };
         assert_job_matches_sacct(job, shown);
+        let held = job.tres_alloc.as_ref().map(|held| held.named(&kinds));
+        let names: Vec<String> = held
+            .iter()
+            .flat_map(|held| held.counts().unwrap())
+            .map(|entry| entry.resource.to_owned())
+            .collect();
+        let shown_names: Vec<String> = shown["tres"]["allocated"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|entry| entry["count"] != -2)
+            .map(|entry| match entry["name"].as_str().unwrap() {
+                "" => entry["type"].as_str().unwrap().to_owned(),
+                name => format!("{}/{name}", entry["type"].as_str().unwrap()),
+            })
+            .collect();
+        assert_eq!(names, shown_names, "{}", job.id);
         compared += 1;
     }
     let ended = shown.iter().filter(|job| job["time"]["end"] != 0).count();

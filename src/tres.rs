@@ -45,7 +45,8 @@ pub struct TresCount<'a> {
 }
 
 /// One kind of trackable resource, as slurmdbd defines it. Accounting records name resources by
-/// `id`, as in `1=8,2=16000,1001=2`.
+/// `id`, as in `1=8,2=16000,1001=2`. It prints as the resource's full name, such as `cpu` or
+/// `gres/gpu`.
 ///
 /// # Examples
 ///
@@ -175,6 +176,48 @@ impl Tres {
             .collect()
     }
 
+    /// The list with each resource number replaced by its name, as in `cpu=8,mem=16000,gres/gpu=2`
+    /// for `1=8,2=16000,1001=2`. slurmdbd's records name resources by number, and `kinds` is what
+    /// [`Accounting::tres`](crate::Accounting::tres) returns. A number that `kinds` lacks stays
+    /// as it is.
+    ///
+    /// Counts stay as slurmdbd wrote them. In a job's or step's allocated and requested lists,
+    /// `mem` counts mebibytes, as [`Tres::counts`] reads it. In a step's usage lists it counts
+    /// bytes.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// use slurm_client::{JobId, JobQuery};
+    ///
+    /// let mut accounting = slurm.accounting().await?;
+    /// let kinds = accounting.tres().await?;
+    /// for job in accounting.jobs(&JobQuery::by_id([JobId(4242)])).await? {
+    ///     if let Some(held) = &job.tres_alloc {
+    ///         println!("{} held {}", job.id, held.named(&kinds));
+    ///     }
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn named(&self, kinds: &[TresKind]) -> Self {
+        let entries: Vec<String> = self
+            .0
+            .split(',')
+            .map(|entry| {
+                let named = entry.split_once('=').and_then(|(id, count)| {
+                    let id: u32 = id.parse().ok()?;
+                    let kind = kinds.iter().find(|kind| kind.id == id)?;
+                    Some(format!("{kind}={count}"))
+                });
+                named.unwrap_or_else(|| entry.to_owned())
+            })
+            .collect();
+        Self(entries.join(","))
+    }
+
     /// The count of one resource, named in full. `gres/gpu` does not match `gres/gpu:a100`,
     /// because Slurm lists a typed resource beside its untyped total.
     ///
@@ -237,6 +280,15 @@ pub(crate) fn scaled(count: &str, megabytes: bool) -> Option<u64> {
         reason = "the range check keeps the cast exact enough, and the digits carry no sign"
     )]
     (scaled < u64::MAX as f64).then_some(scaled as u64)
+}
+
+impl fmt::Display for TresKind {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match &self.name {
+            Some(name) => write!(f, "{}/{name}", self.kind),
+            None => f.write_str(&self.kind),
+        }
+    }
 }
 
 impl From<&str> for Tres {
@@ -309,6 +361,34 @@ mod tests {
             pairs(&[("1", 4), ("4", 1)])
         );
         assert!(Tres::from("fs/disk=18014398509481984K").counts().is_err());
+    }
+
+    #[test]
+    fn numbers_become_names_and_unknown_ones_stay() {
+        let kind = |id, kind: &str, name: Option<&str>| TresKind {
+            id,
+            kind: kind.to_owned(),
+            name: name.map(str::to_owned),
+            count: None,
+            allocated_seconds: 0,
+        };
+        let kinds = [
+            kind(1, "cpu", None),
+            kind(2, "mem", None),
+            kind(1001, "gres", Some("gpu")),
+        ];
+        let held = Tres::from("1=8,2=16000,3=18446744073709551614,1001=2").named(&kinds);
+        assert_eq!(
+            held.as_str(),
+            "cpu=8,mem=16000,3=18446744073709551614,gres/gpu=2"
+        );
+        assert_eq!(
+            counts(held.as_str()),
+            pairs(&[("cpu", 8), ("mem", 16_000), ("gres/gpu", 2)])
+        );
+        let already = Tres::from("cpu=2,mem=100M");
+        assert_eq!(already.named(&kinds), already);
+        assert_eq!(Tres::default().named(&kinds), Tres::default());
     }
 
     #[test]
