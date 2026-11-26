@@ -1,0 +1,5 @@
+job 4: 30 min -> 10 min
+job 5: 30 min -> 10 min
+job 8: 30 min -> 10 min
+job 10: 30 min -> 10 min
+job 11: 30 min -> 10 min
