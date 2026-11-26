@@ -9,7 +9,7 @@ use crate::accounting::{JobQuery, JobRecord, JobRecordFlags, StepRecord, StepUsa
 use crate::association::{Association, AssociationFlags};
 use crate::error::{DecodeError, ReturnCode};
 use crate::job::{JobBaseState, JobId, StateReason};
-use crate::listing::instant;
+use crate::listing::{instant, seconds_since_epoch};
 use crate::memory::Memory;
 use crate::pack::{INFINITE, NO_VAL, Pack, Unpack};
 use crate::protocol::Protocol;
@@ -107,13 +107,6 @@ fn str_list<T: ToString>(body: &mut Pack, items: &[T]) {
     for item in items {
         body.str(Some(&item.to_string()));
     }
-}
-
-fn seconds_since_epoch(time: SystemTime) -> i64 {
-    time.duration_since(SystemTime::UNIX_EPOCH)
-        .map_or(0, |since| {
-            i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
-        })
 }
 
 /// A `slurmdb_job_cond_t` for `query`, as `slurmdb_pack_job_cond` writes it. The window is

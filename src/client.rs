@@ -12,8 +12,9 @@ use std::time::Duration;
 use crate::auth::Auth;
 use crate::configuration::Configuration;
 use crate::error::{DecodeError, Error, ReturnCode};
-use crate::job::{Job, JobId};
+use crate::job::{Job, JobId, JobUpdate};
 use crate::license::License;
+use crate::limit::Limit;
 use crate::listing::Listing;
 use crate::message::MessageType;
 use crate::node::Node;
@@ -21,6 +22,7 @@ use crate::partition::Partition;
 use crate::priority::JobPriority;
 use crate::protocol::Protocol;
 use crate::reservation::Reservation;
+use crate::rpc::job_description::JobDescription;
 use crate::share::Shares;
 use crate::statistics::Statistics;
 use crate::step::Step;
@@ -536,15 +538,241 @@ impl Client {
             .map_err(|source| Error::Decode { message, source })
     }
 
-    /// Sends one request to the controllers in turn and returns the body of the reply, which must
-    /// be of type `expected`. A controller in standby passes the call on to the next, and a
-    /// rate-limited call is asked again.
+    /// Cancels a job: its steps are killed and it leaves the queue.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers or it refuses, as it does for another user's job.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// use slurm_client::JobId;
+    ///
+    /// slurm.cancel(JobId(4242)).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn cancel(&self, job: JobId) -> Result<(), Error> {
+        const SIGKILL: u16 = 9;
+        self.signal(job, SIGKILL).await
+    }
+
+    /// Sends a signal to a job's steps, by its number on the cluster's nodes, such as 15 for
+    /// `SIGTERM`. Signal 9, `SIGKILL`, cancels the job.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers or it refuses, as it does for a job that does not run.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// use slurm_client::JobId;
+    ///
+    /// let sigusr1 = 10;
+    /// slurm.signal(JobId(4242), sigusr1).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn signal(&self, job: JobId, signal: u16) -> Result<(), Error> {
+        let request = rpc::control::kill_request(&job.to_string(), signal, self.protocol);
+        self.control(MessageType::REQUEST_KILL_JOB, &request).await
+    }
+
+    /// Holds a pending job, so the scheduler passes it over until it is released.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers or it refuses, as it does for a job that has started.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// use slurm_client::JobId;
+    ///
+    /// slurm.hold(JobId(4242)).await?;
+    /// slurm.release(JobId(4242)).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn hold(&self, job: JobId) -> Result<(), Error> {
+        let held = JobDescription {
+            priority: Some(Limit::Finite(0)),
+            alloc_sid: Some(0),
+            ..JobDescription::default()
+        };
+        self.describe(job, held).await
+    }
+
+    /// Releases a held job. An owner cannot release a job that an operator holds.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers or it refuses.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// use slurm_client::JobId;
+    ///
+    /// slurm.release(JobId(4242)).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn release(&self, job: JobId) -> Result<(), Error> {
+        let released = JobDescription {
+            priority: Some(Limit::Unlimited),
+            ..JobDescription::default()
+        };
+        self.describe(job, released).await
+    }
+
+    /// Changes a job's settings.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers or it refuses a change. [`Error::Refused`] names the
+    /// array tasks it refused the change for.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// use std::time::Duration;
+    ///
+    /// use slurm_client::{JobId, JobUpdate, Limit};
+    ///
+    /// let shorter = JobUpdate::default().time_limit(Limit::Finite(Duration::from_secs(1800)));
+    /// slurm.update(JobId(4242), &shorter).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn update(&self, job: JobId, changes: &JobUpdate) -> Result<(), Error> {
+        self.describe(job, changes.0.clone()).await
+    }
+
+    async fn describe(&self, job: JobId, mut changes: JobDescription) -> Result<(), Error> {
+        changes.job_id_str = Some(job.to_string());
+        let request = rpc::job_description::encode(&changes, self.protocol);
+        self.control(MessageType::REQUEST_UPDATE_JOB, &request)
+            .await
+    }
+
+    /// Puts a running batch job back in the queue, to start again from the top of its script.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers or it refuses, as it does for a job that may not be
+    /// requeued.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// use slurm_client::JobId;
+    ///
+    /// slurm.requeue(JobId(4242)).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn requeue(&self, job: JobId) -> Result<(), Error> {
+        let request = rpc::control::requeue_request(&job.to_string(), self.protocol);
+        self.control(MessageType::REQUEST_JOB_REQUEUE, &request)
+            .await
+    }
+
+    /// Suspends a running job: its processes stop and it keeps its memory. Only an operator may.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers or it refuses.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// use slurm_client::JobId;
+    ///
+    /// slurm.suspend(JobId(4242)).await?;
+    /// slurm.resume(JobId(4242)).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn suspend(&self, job: JobId) -> Result<(), Error> {
+        self.suspension(job, rpc::control::SUSPEND).await
+    }
+
+    /// Resumes a suspended job. Only an operator may.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers or it refuses.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// use slurm_client::JobId;
+    ///
+    /// slurm.resume(JobId(4242)).await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn resume(&self, job: JobId) -> Result<(), Error> {
+        self.suspension(job, rpc::control::RESUME).await
+    }
+
+    async fn suspension(&self, job: JobId, op: u16) -> Result<(), Error> {
+        let request = rpc::control::suspend_request(&job.to_string(), op, self.protocol);
+        self.control(MessageType::REQUEST_SUSPEND, &request).await
+    }
+
+    /// Sends one request and returns the body of the reply, which must be of type `expected`.
     async fn call(
         &self,
         message: MessageType,
         body: &[u8],
         expected: MessageType,
     ) -> Result<Vec<u8>, Error> {
+        match self.reply(message, body, expected).await? {
+            (got, body) if got == expected => Ok(body),
+            (got, _) => Err(Error::Unexpected { expected, got }),
+        }
+    }
+
+    /// Sends one request that acts on jobs. The controller answers with one return code, or with
+    /// one for each group of array tasks.
+    async fn control(&self, message: MessageType, body: &[u8]) -> Result<(), Error> {
+        let expected = MessageType::RESPONSE_SLURM_RC;
+        match self.reply(message, body, expected).await? {
+            (MessageType::RESPONSE_SLURM_RC, _) => Ok(()),
+            (message @ MessageType::RESPONSE_JOB_ARRAY_ERRORS, body) => {
+                let refusals = rpc::control::array_errors(&body, self.protocol)
+                    .map_err(|source| Error::Decode { message, source })?;
+                if refusals.is_empty() {
+                    Ok(())
+                } else {
+                    Err(Error::Refused(refusals))
+                }
+            }
+            (got, _) => Err(Error::Unexpected { expected, got }),
+        }
+    }
+
+    /// Sends one request to the controllers in turn and returns the reply's type and body. A
+    /// controller in standby passes the call on to the next, and a rate-limited call is asked
+    /// again. `expected` names the reply in a decoding error.
+    async fn reply(
+        &self,
+        message: MessageType,
+        body: &[u8],
+        expected: MessageType,
+    ) -> Result<(MessageType, Vec<u8>), Error> {
         let hash = frame::hash(message, body);
         let issue = credential::credential(&self.config.auth, self.protocol, &hash);
         let credential = tokio::time::timeout(self.config.timeout, issue)
@@ -588,13 +816,14 @@ impl Client {
         Err(Error::Unreachable(failures))
     }
 
-    /// One controller's answer to a framed request.
+    /// One controller's answer to a framed request: the reply's type and body. A return code other
+    /// than success is an error, and one that comes with words reads as a plain return code.
     async fn answer(
         &self,
         address: &str,
         request: &[u8],
         expected: MessageType,
-    ) -> Result<Vec<u8>, Error> {
+    ) -> Result<(MessageType, Vec<u8>), Error> {
         let unreachable = |reason: String| Error::Unreachable(vec![format!("{address}: {reason}")]);
         let reply =
             tokio::time::timeout(self.config.timeout, exchange::round_trip(address, request))
@@ -606,16 +835,22 @@ impl Client {
             source,
         };
         let (got, body) = frame::reply(&reply, self.protocol).map_err(decode)?;
-        if got == MessageType::RESPONSE_SLURM_RC {
-            let code = rpc::return_code(body).map_err(decode)?;
-            if code != ReturnCode(0) {
-                return Err(Error::Slurm(code));
+        let code = match got {
+            MessageType::RESPONSE_SLURM_RC => rpc::return_code(body).map_err(decode)?,
+            MessageType::RESPONSE_SLURM_RC_MSG => {
+                let (code, words) = rpc::control::return_code_message(body).map_err(decode)?;
+                // libslurm logs the words and returns the code, and so does this.
+                if let Some(words) = words {
+                    tracing::warn!("slurmctld at {address}: {words}");
+                }
+                code
             }
+            _ => return Ok((got, body.to_vec())),
+        };
+        if code != ReturnCode(0) {
+            return Err(Error::Slurm(code));
         }
-        if got != expected {
-            return Err(Error::Unexpected { expected, got });
-        }
-        Ok(body.to_vec())
+        Ok((MessageType::RESPONSE_SLURM_RC, Vec::new()))
     }
 }
 
@@ -758,6 +993,45 @@ mod tests {
                 got: MessageType::RESPONSE_SLURM_RC,
             })
         ));
+    }
+
+    #[tokio::test]
+    async fn a_job_request_reads_each_form_of_the_controllers_answer() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut worded = Pack::default();
+        worded
+            .u32(ReturnCode::ESLURM_ACCESS_DENIED.0)
+            .str(Some("not yours"));
+        let mut tasks = Pack::default();
+        tasks.u32(2);
+        tasks.u32(0).str(Some("7_1")).str(None);
+        tasks
+            .u32(ReturnCode::ESLURM_JOB_NOT_PENDING.0)
+            .str(Some("7_2"))
+            .str(None);
+        let mut accepted = Pack::default();
+        accepted.u32(1).u32(0).str(Some("7_[1-2]")).str(None);
+        let array_errors = MessageType::RESPONSE_JOB_ARRAY_ERRORS;
+        let (address, _) = controller(vec![
+            reply(MessageType::RESPONSE_SLURM_RC_MSG, &worded.into_bytes()),
+            reply(array_errors, &tasks.into_bytes()),
+            reply(array_errors, &accepted.into_bytes()),
+            return_code(ReturnCode(0)),
+        ])
+        .await;
+        let slurm = client(vec![address], dir.path()).await;
+        assert!(matches!(
+            slurm.hold(JobId(7)).await,
+            Err(Error::Slurm(ReturnCode::ESLURM_ACCESS_DENIED))
+        ));
+        let Err(Error::Refused(refusals)) = slurm.hold(JobId(7)).await else {
+            panic!("a refused task is an error");
+        };
+        assert_eq!(refusals.len(), 1);
+        assert_eq!(refusals[0].job, "7_2");
+        assert_eq!(refusals[0].code, ReturnCode::ESLURM_JOB_NOT_PENDING);
+        slurm.hold(JobId(7)).await.unwrap();
+        slurm.cancel(JobId(7)).await.unwrap();
     }
 
     #[tokio::test]

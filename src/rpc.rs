@@ -4,6 +4,8 @@
 
 pub(crate) mod accounting;
 pub(crate) mod configuration;
+pub(crate) mod control;
+pub(crate) mod job_description;
 pub(crate) mod jobs;
 pub(crate) mod licenses;
 pub(crate) mod nodes;

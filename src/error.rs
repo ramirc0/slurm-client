@@ -52,6 +52,10 @@ pub enum Error {
     /// The server answered with an error code.
     #[error("{0}")]
     Slurm(ReturnCode),
+    /// The controller refused the request for some of the jobs it names, such as tasks of a job
+    /// array. Each entry names jobs and why.
+    #[error("{}", .0.iter().map(ToString::to_string).collect::<Vec<_>>().join("; "))]
+    Refused(Vec<JobRefusal>),
     /// The configuration names no slurmdbd.
     #[error("the configuration names no slurmdbd")]
     NoAccounting,
@@ -79,6 +83,43 @@ pub enum Error {
         /// Where and why decoding stopped.
         source: DecodeError,
     },
+}
+
+/// Why the controller refused a request for some jobs.
+///
+/// # Examples
+///
+/// ```
+/// use slurm_client::{JobRefusal, ReturnCode};
+///
+/// let refusal = JobRefusal {
+///     job: "7_[0-3]".into(),
+///     code: ReturnCode::ESLURM_ACCESS_DENIED,
+///     message: None,
+/// };
+/// assert_eq!(
+///     refusal.to_string(),
+///     "job 7_[0-3]: ESLURM_ACCESS_DENIED (2002): Access/permission denied"
+/// );
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JobRefusal {
+    /// The jobs, as Slurm prints them, such as `7_[0-3]` for tasks of array 7.
+    pub job: String,
+    /// The error code.
+    pub code: ReturnCode,
+    /// The controller's words for the refusal, when it sends any.
+    pub message: Option<String>,
+}
+
+impl fmt::Display for JobRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "job {}: {}", self.job, self.code)?;
+        match &self.message {
+            Some(message) => write!(f, " ({message})"),
+            None => Ok(()),
+        }
+    }
 }
 
 /// Why a run of bytes does not decode.

@@ -25,3 +25,11 @@ pub struct Listing<T> {
 pub(crate) fn instant(seconds: i64) -> SystemTime {
     SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(u64::try_from(seconds).unwrap_or(0))
 }
+
+/// An instant as a `time_t`. Instants before 1970 pack as 1970.
+pub(crate) fn seconds_since_epoch(time: SystemTime) -> i64 {
+    time.duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |since| {
+            i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+        })
+}

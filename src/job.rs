@@ -1,6 +1,9 @@
 //! Jobs, as slurmctld reports them.
 
 mod reasons;
+mod update;
+
+pub use update::JobUpdate;
 
 use std::fmt;
 use std::ops::RangeInclusive;

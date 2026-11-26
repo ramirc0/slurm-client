@@ -347,6 +347,43 @@ impl Pack {
             None => self.u32(0),
         }
     }
+
+    /// Appends a counted array of strings.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the array holds 4 billion strings or more, or one is 4 GiB or longer.
+    pub(crate) fn str_array(&mut self, texts: &[String]) -> &mut Self {
+        self.u32(u32::try_from(texts.len()).expect("under 4 billion strings"));
+        for text in texts {
+            self.str(Some(text));
+        }
+        self
+    }
+
+    /// Appends a 16-bit integer, or `NO_VAL16` for `None`.
+    pub(crate) fn opt_u16(&mut self, value: Option<u16>) -> &mut Self {
+        self.u16(value.unwrap_or(NO_VAL16))
+    }
+
+    /// Appends a 32-bit integer, or `NO_VAL` for `None`.
+    pub(crate) fn opt_u32(&mut self, value: Option<u32>) -> &mut Self {
+        self.u32(value.unwrap_or(NO_VAL))
+    }
+
+    /// Appends a 64-bit integer, or `NO_VAL64` for `None`.
+    pub(crate) fn opt_u64(&mut self, value: Option<u64>) -> &mut Self {
+        self.u64(value.unwrap_or(NO_VAL64))
+    }
+
+    /// Appends a 32-bit integer, with `NO_VAL` for `None` and `INFINITE` for unlimited.
+    pub(crate) fn limit_u32(&mut self, value: Option<Limit<u32>>) -> &mut Self {
+        self.u32(match value {
+            None => NO_VAL,
+            Some(Limit::Unlimited) => INFINITE,
+            Some(Limit::Finite(value)) => value,
+        })
+    }
 }
 
 #[cfg(test)]
@@ -393,6 +430,30 @@ mod tests {
         assert_eq!(unpack.limit_u16().unwrap(), Some(Limit::Unlimited));
         assert_eq!(unpack.opt_u64().unwrap(), None);
         assert_eq!(unpack.opt_u64().unwrap(), Some(8));
+    }
+
+    #[test]
+    fn unset_and_unlimited_values_pack_as_the_sentinels_they_read_from() {
+        let mut pack = Pack::default();
+        pack.opt_u16(None)
+            .opt_u16(Some(3))
+            .opt_u32(None)
+            .opt_u64(None)
+            .limit_u32(None)
+            .limit_u32(Some(Limit::Unlimited))
+            .limit_u32(Some(Limit::Finite(5)))
+            .str_array(&["a".to_owned(), String::new()]);
+        let bytes = pack.into_bytes();
+        let mut unpack = Unpack::new(&bytes);
+        assert_eq!(unpack.opt_u16().unwrap(), None);
+        assert_eq!(unpack.opt_u16().unwrap(), Some(3));
+        assert_eq!(unpack.opt_u32().unwrap(), None);
+        assert_eq!(unpack.opt_u64().unwrap(), None);
+        assert_eq!(unpack.limit_u32().unwrap(), None);
+        assert_eq!(unpack.limit_u32().unwrap(), Some(Limit::Unlimited));
+        assert_eq!(unpack.limit_u32().unwrap(), Some(Limit::Finite(5)));
+        assert_eq!(unpack.str_array().unwrap(), ["a", ""]);
+        unpack.finish().unwrap();
     }
 
     #[test]

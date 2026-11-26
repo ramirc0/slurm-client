@@ -53,12 +53,12 @@ pub use association::{Association, AssociationFlags};
 pub use auth::Auth;
 pub use client::{Accounting, Client, Config};
 pub use configuration::{Configuration, PluginSettings};
-pub use error::{DecodeError, Error, ReturnCode};
+pub use error::{DecodeError, Error, JobRefusal, ReturnCode};
 pub use gres::{Gres, GresEntry, GresError};
 pub use hostlist::{Hostlist, HostlistError};
 pub use job::{
     ExitCode, Job, JobBaseState, JobFlags, JobId, JobResources, JobShared, JobState, JobStateFlags,
-    MailFlags, MultiCore, StateReason,
+    JobUpdate, MailFlags, MultiCore, StateReason,
 };
 pub use license::License;
 pub use limit::Limit;
