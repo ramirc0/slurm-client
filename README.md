@@ -79,16 +79,21 @@ let job = BatchJob::new("#!/bin/sh\nsrun ./align reads.fq\n")
 let submitted = slurm.submit(&job).await?;
 ```
 
-Tests come in five sets.
+Tests come in eight sets.
 
 ```
-just check                # format, lint, docs, unit tests
+just check                # format, lint, docs, unit tests and properties
 just cluster-check        # tests inside a private one-node cluster in Docker
 just cluster-control-check  # job control and submit, in a private cluster of its own
 just live-check           # comparison against this host's cluster, and one held job
 just cluster-live-check   # the same comparison inside the private cluster
-just anchors-check        # the three cluster recipes, for Slurm 23.11 and 25.11
+just cluster-requests-check  # each pair of job settings against what sbatch and scontrol send
+just cluster-population-check  # the comparison, over a job for each sbatch option
+just anchors-check        # the six cluster recipes, for Slurm 23.11 and 25.11
+just fuzz                 # every decoder under cargo-fuzz, seeded by the fixtures
 ```
+
+`just check` also decodes every fixture with each prefix cut and each field overwritten. `just fuzz` needs `cargo install cargo-fuzz`. It takes the seconds to run and the number of processes, as in `just fuzz 600 32`.
 
 The cluster recipes take a Slurm tag, such as `just cluster-check slurm-25-11-9-1`.
 
