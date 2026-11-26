@@ -27,6 +27,7 @@ mod frame;
 mod gres;
 mod hostlist;
 mod job;
+mod license;
 mod limit;
 mod listing;
 mod memory;
@@ -35,6 +36,7 @@ mod node;
 mod pack;
 mod partition;
 mod protocol;
+mod reservation;
 mod rpc;
 mod tres;
 mod user;
@@ -48,6 +50,7 @@ pub use job::{
     ExitCode, Job, JobBaseState, JobFlags, JobId, JobResources, JobShared, JobState, JobStateFlags,
     MailFlags, MultiCore, StateReason,
 };
+pub use license::License;
 pub use limit::Limit;
 pub use listing::Listing;
 pub use memory::Memory;
@@ -57,5 +60,6 @@ pub use partition::{
     JobDefault, Oversubscribe, Partition, PartitionFlags, PartitionState, PreemptMode,
 };
 pub use protocol::Protocol;
+pub use reservation::{Reservation, ReservationFlags, ReservedCores};
 pub use tres::{Tres, TresCount, TresError};
 pub use user::{Gid, Uid};

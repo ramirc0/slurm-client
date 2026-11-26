@@ -45,6 +45,9 @@ with-cluster tag +command: (cluster-image tag)
 # Run the tests that need the private cluster, inside a fresh one.
 cluster-check tag="slurm-23-11-4-1": (with-cluster tag "cargo test --test cluster -- --ignored")
 
+# Run the comparisons with Slurm's own commands inside a fresh private cluster.
+cluster-live-check tag="slurm-23-11-4-1": (with-cluster tag "cargo test --test live -- --ignored")
+
 # Record reply bodies from a fresh private cluster into tests/fixtures/<release>.
 fixtures tag="slurm-23-11-4-1" release="23.11": (with-cluster tag "just copy-fixtures " + release)
 

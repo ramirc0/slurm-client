@@ -137,14 +137,19 @@ fn assert_limits_match_scontrol(partition: &Partition, shown: &Value) {
         limit(&maximums["cpus_per_socket"]),
         "{name}"
     );
-    let megabytes = |memory: Option<Memory>| memory.map_or(0, Memory::megabytes);
+    // scontrol prints the wire value, where the top bit marks a per-CPU amount.
+    let wire = |memory: Option<Memory>| match memory {
+        None => 0,
+        Some(Memory::PerNode(megabytes)) => megabytes.cast_signed(),
+        Some(Memory::PerCpu(megabytes)) => megabytes.cast_signed() | i64::MIN,
+    };
     assert_eq!(
-        megabytes(partition.default_memory),
+        wire(partition.default_memory),
         shown["defaults"]["memory_per_cpu"],
         "{name}"
     );
     assert_eq!(
-        megabytes(partition.max_memory),
+        wire(partition.max_memory),
         maximums["memory_per_cpu"],
         "{name}"
     );
@@ -618,4 +623,113 @@ async fn jobs_match_squeue() {
         assert!(owned.iter().any(|owned| owned.id == job.id));
     }
     assert_eq!(slurm.job(JobId(u32::MAX - 7)).await.unwrap(), []);
+}
+
+#[tokio::test]
+#[ignore = "needs a live slurmctld"]
+async fn licenses_match_scontrol() {
+    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let licenses = slurm.licenses().await.unwrap().records;
+    let shown = json("scontrol", &["show", "licenses", "--json"]);
+    let shown = shown["licenses"].as_array().unwrap();
+    assert_eq!(licenses.len(), shown.len());
+    for (license, shown) in licenses.iter().zip(shown) {
+        let name = &license.name;
+        assert_eq!(name.as_str(), shown["LicenseName"]);
+        assert_eq!(license.total, shown["Total"], "{name}");
+        assert_eq!(license.in_use, shown["Used"], "{name}");
+        assert_eq!(license.available, shown["Free"], "{name}");
+        assert_eq!(license.reserved, shown["Reserved"], "{name}");
+        assert_eq!(license.remote, shown["Remote"], "{name}");
+        assert_eq!(license.last_consumed, shown["LastConsumed"], "{name}");
+        assert_eq!(license.last_deficit, shown["LastDeficit"], "{name}");
+        assert_eq!(seconds(license.last_update), shown["LastUpdate"], "{name}");
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs a live slurmctld"]
+async fn reservations_match_scontrol() {
+    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let reservations = slurm.reservations().await.unwrap().records;
+    let shown = json("scontrol", &["show", "reservation", "--json"]);
+    let shown = shown["reservations"].as_array().unwrap();
+    assert_eq!(reservations.len(), shown.len());
+    for (reservation, shown) in reservations.iter().zip(shown) {
+        let name = &reservation.name;
+        assert_eq!(name.as_str(), shown["name"]);
+        assert_eq!(csv(&reservation.accounts), shown["accounts"], "{name}");
+        assert_eq!(csv(&reservation.users), shown["users"], "{name}");
+        assert_eq!(csv(&reservation.groups), shown["groups"], "{name}");
+        assert_eq!(
+            text(reservation.burst_buffer.as_ref()),
+            shown["burst_buffer"],
+            "{name}"
+        );
+        assert_eq!(reservation.core_count, shown["core_count"], "{name}");
+        assert_eq!(
+            reservation.cores.len(),
+            shown["core_specializations"].as_array().unwrap().len(),
+            "{name}"
+        );
+        assert_eq!(
+            seconds(reservation.start_time),
+            shown["start_time"]["number"],
+            "{name}"
+        );
+        assert_eq!(
+            seconds(reservation.end_time),
+            shown["end_time"]["number"],
+            "{name}"
+        );
+        assert_eq!(
+            text(reservation.features.as_ref()),
+            shown["features"],
+            "{name}"
+        );
+        assert_eq!(
+            reservation.flags.iter().count(),
+            shown["flags"].as_array().unwrap().len(),
+            "{name}"
+        );
+        assert_eq!(
+            text(reservation.licenses.as_ref()),
+            shown["licenses"],
+            "{name}"
+        );
+        assert_eq!(
+            reservation
+                .max_start_delay
+                .map_or(0, |delay| delay.as_secs()),
+            shown["max_start_delay"],
+            "{name}"
+        );
+        assert_eq!(reservation.node_count, shown["node_count"], "{name}");
+        assert_eq!(reservation.nodes.as_str(), shown["node_list"], "{name}");
+        assert_eq!(
+            reservation.nodes.expand().unwrap().len(),
+            reservation.node_indices.len(),
+            "{name}"
+        );
+        assert_eq!(
+            text(reservation.partition.as_ref()),
+            shown["partition"],
+            "{name}"
+        );
+        assert_eq!(
+            reservation.purge_after.map_or(0, |idle| idle.as_secs()),
+            shown["purge_completed"]["time"]["number"],
+            "{name}"
+        );
+        assert_eq!(
+            reservation.watts.map(|watts| watts.map(u64::from)),
+            limit(&shown["watts"]).filter(|&watts| watts != Limit::Finite(0)),
+            "{name}"
+        );
+        assert_eq!(text(reservation.tres.as_ref()), shown["tres"], "{name}");
+        if let Some(tres) = &reservation.tres {
+            tres.counts()
+                .unwrap_or_else(|error| panic!("{name}: {error}"));
+        }
+    }
 }

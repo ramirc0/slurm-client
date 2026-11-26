@@ -4,7 +4,7 @@ expression: "decode(FIXTURE, Protocol::V23_11).unwrap()"
 ---
 Listing {
     updated: SystemTime {
-        tv_sec: 1795676680,
+        tv_sec: 1795677438,
         tv_nsec: 0,
     },
     records: [
@@ -56,31 +56,31 @@ Listing {
             nice: 0,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795676677,
+                    tv_sec: 1795677432,
                     tv_nsec: 0,
                 },
             ),
             eligible_time: Some(
                 SystemTime {
-                    tv_sec: 1795676677,
+                    tv_sec: 1795677432,
                     tv_nsec: 0,
                 },
             ),
             accrue_time: Some(
                 SystemTime {
-                    tv_sec: 1795676677,
+                    tv_sec: 1795677432,
                     tv_nsec: 0,
                 },
             ),
             start_time: Some(
                 SystemTime {
-                    tv_sec: 1795676680,
+                    tv_sec: 1795677435,
                     tv_nsec: 0,
                 },
             ),
             end_time: Some(
                 SystemTime {
-                    tv_sec: 1795677880,
+                    tv_sec: 1795678635,
                     tv_nsec: 0,
                 },
             ),
@@ -89,7 +89,7 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795676680,
+                    tv_sec: 1795677435,
                     tv_nsec: 0,
                 },
             ),
@@ -129,7 +129,9 @@ Listing {
                 "normal",
             ),
             preemptable_time: None,
-            licenses: None,
+            licenses: Some(
+                "matlab:1",
+            ),
             state_description: None,
             reservation: None,
             mcs_label: None,
@@ -354,7 +356,7 @@ Listing {
             nice: 5,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795676677,
+                    tv_sec: 1795677432,
                     tv_nsec: 0,
                 },
             ),
@@ -367,7 +369,7 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795676677,
+                    tv_sec: 1795677432,
                     tv_nsec: 0,
                 },
             ),
@@ -564,7 +566,7 @@ Listing {
             nice: 0,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795676677,
+                    tv_sec: 1795677432,
                     tv_nsec: 0,
                 },
             ),
@@ -577,7 +579,7 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795676677,
+                    tv_sec: 1795677432,
                     tv_nsec: 0,
                 },
             ),

@@ -9,11 +9,13 @@ use std::time::Duration;
 use crate::auth::Auth;
 use crate::error::{DecodeError, Error, ReturnCode};
 use crate::job::{Job, JobId};
+use crate::license::License;
 use crate::listing::Listing;
 use crate::message::MessageType;
 use crate::node::Node;
 use crate::partition::Partition;
 use crate::protocol::Protocol;
+use crate::reservation::Reservation;
 use crate::user::Uid;
 use crate::{conf, frame, rpc};
 
@@ -337,6 +339,58 @@ impl Client {
             .map_err(|source| Error::Decode { message, source })
     }
 
+    /// Every reservation.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers, it refuses, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// for reservation in slurm.reservations().await?.records {
+    ///     println!("{} holds {}", reservation.name, reservation.nodes);
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn reservations(&self) -> Result<Listing<Reservation>, Error> {
+        let message = MessageType::RESPONSE_RESERVATION_INFO;
+        let request = rpc::reservations::request(self.protocol);
+        let body = self
+            .call(MessageType::REQUEST_RESERVATION_INFO, &request, message)
+            .await?;
+        rpc::reservations::decode(&body, self.protocol)
+            .map_err(|source| Error::Decode { message, source })
+    }
+
+    /// Every license, with how many are in use.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers, it refuses, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// for license in slurm.licenses().await?.records {
+    ///     println!("{}: {} of {} in use", license.name, license.in_use, license.total);
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn licenses(&self) -> Result<Listing<License>, Error> {
+        let message = MessageType::RESPONSE_LICENSE_INFO;
+        let request = rpc::licenses::request(self.protocol);
+        let body = self
+            .call(MessageType::REQUEST_LICENSE_INFO, &request, message)
+            .await?;
+        rpc::licenses::decode(&body, self.protocol)
+            .map_err(|source| Error::Decode { message, source })
+    }
+
     /// Sends one request to the controllers in turn and returns the body of the reply, which must
     /// be of type `expected`. A controller in standby passes the call on to the next, and a
     /// rate-limited call is asked again.
@@ -602,6 +656,12 @@ mod tests {
                 MessageType::RESPONSE_JOB_INFO,
             ),
             (
+                "licenses",
+                MessageType::REQUEST_LICENSE_INFO,
+                rpc::licenses::request(slurm.protocol),
+                MessageType::RESPONSE_LICENSE_INFO,
+            ),
+            (
                 "nodes",
                 MessageType::REQUEST_NODE_INFO,
                 rpc::nodes::request(slurm.protocol),
@@ -612,6 +672,12 @@ mod tests {
                 MessageType::REQUEST_PARTITION_INFO,
                 rpc::partitions::request(slurm.protocol),
                 MessageType::RESPONSE_PARTITION_INFO,
+            ),
+            (
+                "reservations",
+                MessageType::REQUEST_RESERVATION_INFO,
+                rpc::reservations::request(slurm.protocol),
+                MessageType::RESPONSE_RESERVATION_INFO,
             ),
         ];
         std::fs::create_dir_all("fixtures").unwrap();

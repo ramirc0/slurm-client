@@ -1,0 +1,23 @@
+---
+source: src/rpc/licenses.rs
+expression: "decode(FIXTURE, Protocol::V23_11).unwrap()"
+---
+Listing {
+    updated: SystemTime {
+        tv_sec: 1795677438,
+        tv_nsec: 0,
+    },
+    records: [
+        License {
+            name: "matlab",
+            total: 4,
+            in_use: 1,
+            reserved: 0,
+            available: 3,
+            remote: false,
+            last_consumed: 0,
+            last_deficit: 0,
+            last_update: None,
+        },
+    ],
+}

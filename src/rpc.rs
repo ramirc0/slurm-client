@@ -3,8 +3,10 @@
 //! order and under its C name, so it can be checked against Slurm's `slurm_protocol_pack.c`.
 
 pub(crate) mod jobs;
+pub(crate) mod licenses;
 pub(crate) mod nodes;
 pub(crate) mod partitions;
+pub(crate) mod reservations;
 
 use crate::error::{DecodeError, ReturnCode};
 use crate::pack::Unpack;

@@ -38,12 +38,13 @@ for partition in slurm.partitions().await?.records {
 }
 ```
 
-Tests come in three sets.
+Tests come in four sets.
 
 ```
-just check           # format, lint, docs, unit tests
-just cluster-check   # tests inside a private one-node cluster in Docker
-just live-check      # read-only comparison against this host's cluster
+just check                # format, lint, docs, unit tests
+just cluster-check        # tests inside a private one-node cluster in Docker
+just live-check           # read-only comparison against this host's cluster
+just cluster-live-check   # the same comparison inside the private cluster
 ```
 
 `just fixtures` records reply bodies from the private cluster into `tests/fixtures`.

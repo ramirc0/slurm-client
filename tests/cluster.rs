@@ -3,9 +3,11 @@
 //!
 //! Run with `just cluster-check`.
 
+use std::time::Duration;
+
 use slurm_client::{
     Auth, Client, Config, Error, JobBaseState, JobId, Limit, MailFlags, Memory, NodeBaseState,
-    Oversubscribe, PartitionFlags, PartitionState, StateReason, Uid,
+    Oversubscribe, PartitionFlags, PartitionState, ReservationFlags, StateReason, Uid,
 };
 
 async fn slurm() -> Client {
@@ -96,6 +98,7 @@ async fn jobs_are_as_submitted() {
     let running = named("running");
     assert_eq!(running.state.base, JobBaseState::Running);
     assert_eq!(running.user_id, Uid(1001), "alice");
+    assert_eq!(running.licenses.as_deref(), Some("matlab:1"));
     assert_eq!(running.nodes.expand().unwrap(), ["cluster"]);
     assert_eq!(running.cpus_per_task, Some(2));
     assert_eq!(running.min_memory, Some(Memory::PerNode(100)));
@@ -134,4 +137,49 @@ async fn jobs_are_as_submitted() {
         std::slice::from_ref(running)
     );
     assert_eq!(slurm.job(JobId(999_999)).await.unwrap(), []);
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn the_license_is_held_by_the_running_job() {
+    let licenses = slurm().await.licenses().await.unwrap().records;
+    let [matlab] = licenses.as_slice() else {
+        panic!("expected one license, got {licenses:?}");
+    };
+    assert_eq!(matlab.name, "matlab");
+    assert_eq!((matlab.total, matlab.in_use, matlab.available), (4, 1, 3));
+    assert!(!matlab.remote);
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn the_reservation_is_as_created() {
+    let reservations = slurm().await.reservations().await.unwrap().records;
+    let [maint] = reservations.as_slice() else {
+        panic!("expected one reservation, got {reservations:?}");
+    };
+    assert_eq!(maint.name, "maint");
+    assert_eq!(maint.users, ["alice", "bob"]);
+    assert_eq!(
+        maint.flags,
+        ReservationFlags::MAINT
+            | ReservationFlags::IGNORE_JOBS
+            | ReservationFlags::SPEC_NODES
+            | ReservationFlags::PURGE_COMP
+    );
+    assert_eq!(maint.nodes.expand().unwrap(), ["cluster"]);
+    assert_eq!(maint.node_indices, [0]);
+    assert_eq!(maint.licenses.as_deref(), Some("matlab:2"));
+    assert_eq!(maint.comment.as_deref(), Some("power work"));
+    assert_eq!(maint.purge_after, Some(Duration::from_mins(10)));
+    assert_eq!(
+        maint.tres.as_ref().unwrap().count_of("cpu").unwrap(),
+        Some(4)
+    );
+    let length = maint
+        .end_time
+        .unwrap()
+        .duration_since(maint.start_time.unwrap())
+        .unwrap();
+    assert_eq!(length, Duration::from_hours(2));
 }
