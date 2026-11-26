@@ -292,3 +292,27 @@ async fn statistics_count_the_jobs_and_this_call() {
             .any(|caller| caller.user == Uid(1001))
     );
 }
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn the_configuration_is_slurm_conf() {
+    let configuration = slurm().await.configuration().await.unwrap();
+    assert_eq!(configuration.cluster_name.as_deref(), Some("test"));
+    assert_eq!(configuration.version.as_deref(), Some("23.11.4"));
+    assert_eq!(configuration.controller_hosts, ["cluster"]);
+    assert_eq!(configuration.slurmctld_port, 6817);
+    assert_eq!(configuration.auth_type.as_deref(), Some("auth/munge"));
+    assert_eq!(
+        configuration.communication_parameters.as_deref(),
+        Some("block_zero_hash")
+    );
+    assert_eq!(configuration.licenses.as_deref(), Some("matlab:4"));
+    assert_eq!(configuration.priority_weight_fair_share, 10_000);
+    assert_eq!(configuration.return_to_service, 2);
+    assert_eq!(configuration.kill_wait, Duration::from_secs(30));
+    assert_eq!(configuration.suspend_time, Some(Limit::Unlimited));
+    assert_eq!(configuration.default_memory, None);
+    assert_eq!(configuration.srun_port_range, None);
+    assert!(configuration.boot_time.is_some());
+    assert!(configuration.next_job_id >= 6);
+}

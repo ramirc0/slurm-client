@@ -8,7 +8,7 @@ A Rust client for the Slurm workload manager that speaks Slurm's own RPC protoco
 
 Each call returns typed records that hold every field Slurm sends. Unset values are `None`, and Slurm's "infinite" is `Limit::Unlimited`.
 
-The client speaks the protocol of Slurm 23.11, which controllers from 23.11 through 25.05 accept. It covers `ping`, partitions, nodes and jobs so far.
+The client speaks the protocol of Slurm 23.11, which controllers from 23.11 through 25.05 accept. It reads partitions, nodes, jobs, job steps, reservations and licenses. It also reads job priorities, fair-share data, the controller's statistics and the cluster configuration.
 
 ## Getting Started
 

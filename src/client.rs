@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use crate::auth::Auth;
+use crate::configuration::Configuration;
 use crate::error::{DecodeError, Error, ReturnCode};
 use crate::job::{Job, JobId};
 use crate::license::License;
@@ -445,6 +446,31 @@ impl Client {
             .map_err(|source| Error::Decode { message, source })
     }
 
+    /// The cluster's configuration, as `scontrol show config` shows it.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers, it refuses, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// let configuration = slurm.configuration().await?;
+    /// println!("scheduler: {:?}", configuration.scheduler_type);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn configuration(&self) -> Result<Configuration, Error> {
+        let message = MessageType::RESPONSE_BUILD_INFO;
+        let request = rpc::configuration::request(self.protocol);
+        let body = self
+            .call(MessageType::REQUEST_BUILD_INFO, &request, message)
+            .await?;
+        rpc::configuration::decode(&body, self.protocol)
+            .map_err(|source| Error::Decode { message, source })
+    }
+
     /// Every reservation.
     ///
     /// # Errors
@@ -755,6 +781,12 @@ mod tests {
     async fn record_fixtures() {
         let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
         let calls = [
+            (
+                "configuration",
+                MessageType::REQUEST_BUILD_INFO,
+                rpc::configuration::request(slurm.protocol),
+                MessageType::RESPONSE_BUILD_INFO,
+            ),
             (
                 "jobs",
                 MessageType::REQUEST_JOB_INFO,

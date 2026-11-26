@@ -46,6 +46,17 @@ fn seconds(limit: Limit<u32>) -> Limit<Duration> {
     limit.map(|seconds| Duration::from_secs(u64::from(seconds)))
 }
 
+/// `job_defaults_unpack`.
+pub(super) fn job_default(u: &mut Unpack) -> Result<JobDefault, DecodeError> {
+    let kind = u.u16()?;
+    let value = u.u64()?;
+    Ok(match kind {
+        1 => JobDefault::CpusPerGpu(value),
+        2 => JobDefault::MemoryPerGpu(value),
+        _ => JobDefault::Unknown { kind, value },
+    })
+}
+
 /// `_unpack_partition_info_members`.
 fn partition(u: &mut Unpack, _protocol: Protocol) -> Result<Partition, DecodeError> {
     let name = u.str()?.unwrap_or_default();
@@ -85,15 +96,7 @@ fn partition(u: &mut Unpack, _protocol: Protocol) -> Result<Partition, DecodeErr
     let node_inx = u.bitmap()?.unwrap_or_default();
     let billing_weights_str = u.str()?;
     let tres_fmt_str = u.str()?;
-    let job_defaults_list = u.list(|u| {
-        let kind = u.u16()?;
-        let value = u.u64()?;
-        Ok(match kind {
-            1 => JobDefault::CpusPerGpu(value),
-            2 => JobDefault::MemoryPerGpu(value),
-            _ => JobDefault::Unknown { kind, value },
-        })
-    })?;
+    let job_defaults_list = u.list(job_default)?;
 
     let wide = |limit: Limit<u16>| limit.map(u32::from);
     Ok(Partition {

@@ -1117,3 +1117,192 @@ async fn statistics_match_sdiag() {
         );
     }
 }
+
+#[tokio::test]
+#[ignore = "needs a live slurmctld"]
+async fn the_configuration_matches_scontrol() {
+    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let configuration = slurm.configuration().await.unwrap();
+    let output = Command::new("scontrol")
+        .args(["show", "config"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "scontrol failed");
+    let output = String::from_utf8(output.stdout).unwrap();
+    let shown = |key: &str| {
+        output
+            .lines()
+            .filter_map(|line| line.split_once(" = "))
+            .find(|(name, _)| name.trim() == key)
+            .map_or_else(
+                || panic!("scontrol shows no {key}"),
+                |(_, value)| value.trim(),
+            )
+    };
+
+    let c = &configuration;
+    for (value, key) in [
+        (
+            &c.accounting_storage_backup_host,
+            "AccountingStorageBackupHost",
+        ),
+        (&c.accounting_storage_host, "AccountingStorageHost"),
+        (
+            &c.accounting_storage_parameters,
+            "AccountingStorageParameters",
+        ),
+        (&c.accounting_storage_tres, "AccountingStorageTRES"),
+        (&c.accounting_storage_type, "AccountingStorageType"),
+        (&c.acct_gather_energy_type, "AcctGatherEnergyType"),
+        (&c.acct_gather_profile_type, "AcctGatherProfileType"),
+        (&c.auth_alt_types, "AuthAltTypes"),
+        (&c.auth_info, "AuthInfo"),
+        (&c.auth_type, "AuthType"),
+        (&c.burst_buffer_type, "BurstBufferType"),
+        (&c.cli_filter_plugins, "CliFilterPlugins"),
+        (&c.cluster_name, "ClusterName"),
+        (&c.communication_parameters, "CommunicationParameters"),
+        (&c.cred_type, "CredType"),
+        (&c.dependency_parameters, "DependencyParameters"),
+        (&c.epilog, "Epilog"),
+        (&c.epilog_slurmctld, "EpilogSlurmctld"),
+        (&c.federation_parameters, "FederationParameters"),
+        (&c.gres_types, "GresTypes"),
+        (&c.health_check_program, "HealthCheckProgram"),
+        (&c.interactive_step_options, "InteractiveStepOptions"),
+        (&c.job_acct_gather_type, "JobAcctGatherType"),
+        (&c.job_comp_type, "JobCompType"),
+        (&c.job_container_type, "JobContainerType"),
+        (&c.job_submit_plugins, "JobSubmitPlugins"),
+        (&c.launch_parameters, "LaunchParameters"),
+        (&c.licenses, "Licenses"),
+        (&c.mail_program, "MailProg"),
+        (&c.mpi_default, "MpiDefault"),
+        (&c.plugin_dir, "PluginDir"),
+        (&c.preempt_type, "PreemptType"),
+        (&c.priority_type, "PriorityType"),
+        (&c.priority_weight_tres, "PriorityWeightTRES"),
+        (&c.proctrack_type, "ProctrackType"),
+        (&c.prolog, "Prolog"),
+        (&c.prolog_slurmctld, "PrologSlurmctld"),
+        (&c.propagate_resource_limits, "PropagateResourceLimits"),
+        (&c.reboot_program, "RebootProgram"),
+        (&c.resume_program, "ResumeProgram"),
+        (&c.scheduler_parameters, "SchedulerParameters"),
+        (&c.scheduler_type, "SchedulerType"),
+        (&c.select_type, "SelectType"),
+        (&c.slurm_conf, "SLURM_CONF"),
+        (&c.version, "SLURM_VERSION"),
+        (&c.slurmctld_log_file, "SlurmctldLogFile"),
+        (&c.slurmctld_parameters, "SlurmctldParameters"),
+        (&c.slurmctld_pid_file, "SlurmctldPidFile"),
+        (&c.slurmd_log_file, "SlurmdLogFile"),
+        (&c.slurmd_parameters, "SlurmdParameters"),
+        (&c.slurmd_pid_file, "SlurmdPidFile"),
+        (&c.slurmd_spool_dir, "SlurmdSpoolDir"),
+        (&c.state_save_location, "StateSaveLocation"),
+        (&c.suspend_program, "SuspendProgram"),
+        (&c.switch_type, "SwitchType"),
+        (&c.task_plugin, "TaskPlugin"),
+        (&c.tmp_fs, "TmpFS"),
+        (&c.topology_plugin, "TopologyPlugin"),
+        (&c.unkillable_step_program, "UnkillableStepProgram"),
+        (&c.x11_parameters, "X11Parameters"),
+    ] {
+        assert_eq!(value.as_deref().unwrap_or("(null)"), shown(key), "{key}");
+    }
+
+    for (value, key) in [
+        (
+            u64::from(c.accounting_storage_port),
+            "AccountingStoragePort",
+        ),
+        (u64::from(c.first_job_id), "FirstJobId"),
+        (u64::from(c.max_array_size), "MaxArraySize"),
+        (u64::from(c.max_batch_requeue), "MaxBatchRequeue"),
+        (u64::from(c.max_dbd_messages), "MaxDBDMsgs"),
+        (u64::from(c.max_job_count), "MaxJobCount"),
+        (u64::from(c.max_job_id), "MaxJobId"),
+        (u64::from(c.max_node_count), "MaxNodeCount"),
+        (u64::from(c.max_step_count), "MaxStepCount"),
+        (u64::from(c.max_tasks_per_node), "MaxTasksPerNode"),
+        (u64::from(c.priority_weight_age), "PriorityWeightAge"),
+        (
+            u64::from(c.priority_weight_association),
+            "PriorityWeightAssoc",
+        ),
+        (
+            u64::from(c.priority_weight_fair_share),
+            "PriorityWeightFairShare",
+        ),
+        (
+            u64::from(c.priority_weight_job_size),
+            "PriorityWeightJobSize",
+        ),
+        (
+            u64::from(c.priority_weight_partition),
+            "PriorityWeightPartition",
+        ),
+        (u64::from(c.priority_weight_qos), "PriorityWeightQOS"),
+        (u64::from(c.resume_rate), "ResumeRate"),
+        (u64::from(c.return_to_service), "ReturnToService"),
+        (u64::from(c.slurmd_port), "SlurmdPort"),
+        (u64::from(c.suspend_rate), "SuspendRate"),
+        (u64::from(c.tree_width), "TreeWidth"),
+        (c.batch_start_timeout.as_secs(), "BatchStartTimeout"),
+        (c.complete_wait.as_secs(), "CompleteWait"),
+        (c.eio_timeout.as_secs(), "EioTimeout"),
+        (c.get_env_timeout.as_secs(), "GetEnvTimeout"),
+        (c.group_update_time.as_secs(), "GroupUpdateTime"),
+        (c.health_check_interval.as_secs(), "HealthCheckInterval"),
+        (c.inactive_limit.as_secs(), "InactiveLimit"),
+        (c.kill_wait.as_secs(), "KillWait"),
+        (c.message_timeout.as_secs(), "MessageTimeout"),
+        (c.min_job_age.as_secs(), "MinJobAge"),
+        (c.resume_timeout.as_secs(), "ResumeTimeout"),
+        (c.scheduler_time_slice.as_secs(), "SchedulerTimeSlice"),
+        (c.slurmctld_timeout.as_secs(), "SlurmctldTimeout"),
+        (c.slurmd_timeout.as_secs(), "SlurmdTimeout"),
+        (c.suspend_timeout.as_secs(), "SuspendTimeout"),
+        (c.tcp_timeout.as_secs(), "TCPTimeout"),
+        (c.unkillable_step_timeout.as_secs(), "UnkillableStepTimeout"),
+        (c.wait_time.as_secs(), "WaitTime"),
+        (
+            u64::try_from(c.epilog_message_time.as_micros()).unwrap(),
+            "EpilogMsgTime",
+        ),
+    ] {
+        let digits = shown(key).split(' ').next().unwrap();
+        assert_eq!(value.to_string(), digits, "{key}");
+    }
+
+    for (value, key) in [
+        (c.group_update_force, "GroupUpdateForce"),
+        (c.job_requeue, "JobRequeue"),
+        (c.kill_on_bad_exit, "KillOnBadExit"),
+    ] {
+        assert_eq!(u8::from(value).to_string(), shown(key), "{key}");
+    }
+    let slurm_user = format!(
+        "{}({})",
+        c.slurm_user_name.as_deref().unwrap(),
+        c.slurm_user_id
+    );
+    assert_eq!(slurm_user, shown("SlurmUser"));
+    // scontrol leaves the address out when it is the host name.
+    let (host, address) = (&c.controller_hosts[0], &c.controller_addresses[0]);
+    let controller = if host == address {
+        host.clone()
+    } else {
+        format!("{host}({address})")
+    };
+    assert_eq!(controller, shown("SlurmctldHost[0]"));
+    assert_eq!(c.controller_hosts.len(), c.controller_addresses.len());
+    assert_eq!(seconds(c.boot_time).to_string().len(), 10);
+    let suspend_time = match c.suspend_time {
+        Some(Limit::Finite(time)) => format!("{} sec", time.as_secs()),
+        Some(Limit::Unlimited) => "INFINITE".to_owned(),
+        None => "NONE".to_owned(),
+    };
+    assert_eq!(suspend_time, shown("SuspendTime"));
+}

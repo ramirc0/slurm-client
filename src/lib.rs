@@ -22,6 +22,7 @@
 mod auth;
 mod client;
 mod conf;
+mod configuration;
 mod error;
 mod frame;
 mod gres;
@@ -47,6 +48,7 @@ mod user;
 
 pub use auth::Auth;
 pub use client::{Client, Config};
+pub use configuration::{Configuration, PluginSettings};
 pub use error::{DecodeError, Error, ReturnCode};
 pub use gres::{Gres, GresEntry, GresError};
 pub use hostlist::{Hostlist, HostlistError};
