@@ -36,6 +36,14 @@ impl Memory {
         }
     }
 
+    /// The wire value.
+    pub(crate) fn to_wire(self) -> u64 {
+        match self {
+            Self::PerCpu(megabytes) => megabytes | PER_CPU,
+            Self::PerNode(megabytes) => megabytes,
+        }
+    }
+
     /// Reads a wire value, where zero and `NO_VAL64` (already `None`) mean unset.
     pub(crate) fn from_wire(value: Option<u64>) -> Option<Self> {
         match value? {

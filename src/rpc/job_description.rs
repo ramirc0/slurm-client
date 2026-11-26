@@ -1,11 +1,15 @@
-//! `REQUEST_UPDATE_JOB`, whose body is a `job_desc_msg_t`, as `_pack_job_desc_msg` writes it.
+//! `REQUEST_UPDATE_JOB` and `REQUEST_SUBMIT_BATCH_JOB`, whose body is a `job_desc_msg_t`, as
+//! `_pack_job_desc_msg` writes it, with the reply to a submission.
 
 use std::time::{Duration, SystemTime};
 
 use super::jobs::NICE_OFFSET;
+use crate::error::DecodeError;
+use crate::job::JobId;
 use crate::limit::Limit;
 use crate::listing::seconds_since_epoch;
-use crate::pack::{NO_VAL, Pack};
+use crate::memory::Memory;
+use crate::pack::{NO_VAL, Pack, Unpack};
 use crate::protocol::Protocol;
 
 /// Slurm's `SLURM_AUTH_NOBODY`, the user and group of a request that names neither.
@@ -13,21 +17,29 @@ const NOBODY: u32 = 99;
 /// Slurm's `NO_VAL8`.
 const NO_VAL8: u8 = 0xfe;
 
+/// Slurm's `SLURM_DIST_UNKNOWN`, the task distribution of a job that asks for none.
+const SLURM_DIST_UNKNOWN: u32 = 0x2000;
+
+const JOB_NTASKS_SET: u64 = 1 << 14;
+const JOB_CPUS_SET: u64 = 1 << 15;
 const USE_DEFAULT_ACCT: u64 = 1 << 25;
 const USE_DEFAULT_PART: u64 = 1 << 26;
 const USE_DEFAULT_QOS: u64 = 1 << 27;
 const USE_DEFAULT_WCKEY: u64 = 1 << 28;
 
-/// The fields of a `job_desc_msg_t` that this crate sets, under their C names. Every other field
-/// goes out as `slurm_init_job_desc_msg` leaves it, which tells the controller to keep what the job
-/// has.
+/// The fields of a `job_desc_msg_t` that this crate sets, under their C names. A description with
+/// a script submits a job, and one without changes a job. In a change, every other field goes out
+/// as `slurm_init_job_desc_msg` leaves it, which tells the controller to keep what the job has. In
+/// a submission, the others go out as sbatch sends them when given no option.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct JobDescription {
     /// The job the request is about, as scontrol names jobs.
     pub(crate) job_id_str: Option<String>,
     pub(crate) name: Option<String>,
-    /// The kind of hold, as one of Slurm's `ALLOC_SID_*_HOLD` values.
+    /// In a change, the kind of hold, as one of Slurm's `ALLOC_SID_*_HOLD` values. In a
+    /// submission, the session of the command that submits.
     pub(crate) alloc_sid: Option<u32>,
+    pub(crate) pn_min_memory: Option<Memory>,
     pub(crate) partition: Option<String>,
     /// Zero holds the job and unlimited releases it.
     pub(crate) priority: Option<Limit<u32>>,
@@ -35,7 +47,23 @@ pub(crate) struct JobDescription {
     pub(crate) comment: Option<String>,
     pub(crate) nice: Option<i32>,
     pub(crate) qos: Option<String>,
+    pub(crate) num_tasks: Option<u32>,
+    /// One `NAME=value` string per variable.
+    pub(crate) environment: Vec<String>,
+    pub(crate) script: Option<String>,
+    /// The script's arguments after a first entry, which the node replaces with the script's path.
+    pub(crate) argv: Vec<String>,
+    /// A path, which the encoder resolves against `work_dir` as sbatch does.
+    pub(crate) std_err: Option<String>,
+    /// A path, which the encoder resolves against `work_dir` as sbatch does.
+    pub(crate) std_out: Option<String>,
+    /// The command line that submits, which sbatch sends for the accounting record.
+    pub(crate) submit_line: Option<String>,
+    pub(crate) work_dir: Option<String>,
+    pub(crate) cpus_per_task: Option<u16>,
     pub(crate) time_limit: Option<Limit<Duration>>,
+    pub(crate) min_nodes: Option<u32>,
+    pub(crate) max_nodes: Option<u32>,
     pub(crate) begin_time: Option<SystemTime>,
 }
 
@@ -46,6 +74,8 @@ pub(crate) struct JobDescription {
 /// Panics when a string is 4 GiB or longer.
 pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
     let v25_11 = protocol >= Protocol::V25_11;
+    // sbatch states the default of each option it knows, where scontrol leaves a setting out.
+    let submits = job.script.is_some();
     // `_pack_job_desc_msg` sets these itself, for each choice the request leaves to the controller.
     let mut bitflags = USE_DEFAULT_WCKEY;
     if job.account.is_none() {
@@ -57,6 +87,27 @@ pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
     if job.qos.is_none() {
         bitflags |= USE_DEFAULT_QOS;
     }
+    if job.num_tasks.is_some() {
+        bitflags |= JOB_NTASKS_SET;
+    }
+    if job.cpus_per_task.is_some() {
+        bitflags |= JOB_CPUS_SET;
+    }
+    let min_cpus = submits.then(|| {
+        job.num_tasks
+            .unwrap_or(1)
+            .saturating_mul(job.cpus_per_task.map_or(1, u32::from))
+    });
+    let tres_per_task = job.cpus_per_task.map(|cpus| {
+        let separator = if v25_11 { '=' } else { ':' };
+        format!("cpu{separator}{cpus}")
+    });
+    let in_work_dir = |path: &Option<String>| match (path, &job.work_dir) {
+        (Some(path), Some(work_dir)) if !path.starts_with('/') => {
+            Some(format!("{work_dir}/{path}"))
+        }
+        _ => path.clone(),
+    };
     let nice = job
         .nice
         .map(|nice| u32::try_from(NICE_OFFSET + i64::from(nice)).expect("an i32 past the offset"));
@@ -72,11 +123,11 @@ pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
     b.str(None); // batch_features
     b.str(None); // cluster_features
     b.str(None); // clusters
-    b.opt_u16(None); // contiguous
+    b.opt_u16(submits.then_some(0)); // contiguous
     b.str(None); // container
     b.str(None); // container_id
     b.opt_u16(None); // core_spec
-    b.opt_u32(None); // task_dist
+    b.opt_u32(submits.then_some(SLURM_DIST_UNKNOWN)); // task_dist
     b.opt_u16(None); // kill_on_node_fail
     b.str(None); // features
     b.u64(0); // fed_siblings_active
@@ -91,10 +142,10 @@ pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
     b.opt_u32(job.alloc_sid);
     b.str(None); // array_inx
     b.str(None); // burst_buffer
-    b.opt_u16(None); // pn_min_cpus
-    b.opt_u64(None); // pn_min_memory
+    b.opt_u16(job.cpus_per_task); // pn_min_cpus
+    b.opt_u64(job.pn_min_memory.map(Memory::to_wire));
     if v25_11 {
-        b.u16(0); // oom_kill_step
+        b.opt_u16((!submits).then_some(0)); // oom_kill_step
     }
     b.opt_u32(None); // pn_min_tmp_disk
     if !v25_11 {
@@ -121,27 +172,27 @@ pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
     b.u8(0); // open_mode
     b.u8(NO_VAL8); // overcommit
     b.str(None); // acctg_freq
-    b.opt_u32(None); // num_tasks
+    b.opt_u32(job.num_tasks);
 
     b.str(None); // req_context
     b.str(None); // req_nodes
     b.str(None); // exc_nodes
-    b.str_array(&[]); // environment
+    b.str_array(&job.environment);
     b.str_array(&[]); // spank_job_env
-    b.str(None); // script
-    b.str_array(&[]); // argv
+    b.str(job.script.as_deref());
+    b.str_array(&job.argv);
 
-    b.str(None); // std_err
-    b.str(None); // std_in
-    b.str(None); // std_out
-    b.str(None); // submit_line
-    b.str(None); // work_dir
+    b.str(in_work_dir(&job.std_err).as_deref());
+    b.str(submits.then_some("/dev/null")); // std_in
+    b.str(in_work_dir(&job.std_out).as_deref());
+    b.str(job.submit_line.as_deref());
+    b.str(job.work_dir.as_deref());
 
     b.u16(0); // immediate
     b.opt_u16(None); // reboot
     b.opt_u16(None); // requeue
     b.opt_u16(None); // shared
-    b.opt_u16(None); // cpus_per_task
+    b.opt_u16(job.cpus_per_task);
     b.opt_u16(None); // ntasks_per_node
     b.u16(0); // ntasks_per_board
     b.opt_u16(None); // ntasks_per_socket
@@ -150,16 +201,16 @@ pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
 
     b.opt_u16(None); // plane_size
     b.opt_u16(None); // cpu_bind_type
-    b.opt_u16(None); // mem_bind_type
+    b.opt_u16(submits.then_some(0)); // mem_bind_type
     b.str(None); // cpu_bind
     b.str(None); // mem_bind
 
     b.limit_u32(time_limit);
     b.opt_u32(None); // time_min
-    b.opt_u32(None); // min_cpus
+    b.opt_u32(min_cpus);
     b.opt_u32(None); // max_cpus
-    b.opt_u32(None); // min_nodes
-    b.opt_u32(None); // max_nodes
+    b.opt_u32(job.min_nodes);
+    b.opt_u32(job.max_nodes);
     b.str(None); // job_size_str
     b.u16(0); // boards_per_node
     b.u16(0); // sockets_per_board
@@ -176,7 +227,7 @@ pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
     b.str(None); // resp_host
     b.u16(0); // other_port
     if v25_11 {
-        b.u16(0); // resv_port_cnt
+        b.opt_u16((!submits).then_some(0)); // resv_port_cnt
     }
     b.str(None); // network
     b.time(job.begin_time.map_or(0, seconds_since_epoch));
@@ -184,7 +235,7 @@ pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
     b.time(0); // deadline
 
     b.str(None); // licenses
-    b.opt_u16(None); // mail_type
+    b.opt_u16(submits.then_some(0)); // mail_type
     b.str(None); // mail_user
     b.str(None); // reservation
     b.u16(0); // restart_cnt
@@ -211,12 +262,33 @@ pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
     b.str(None); // tres_per_job
     b.str(None); // tres_per_node
     b.str(None); // tres_per_socket
-    b.str(None); // tres_per_task
+    b.str(tres_per_task.as_deref());
     b.u8(0); // crontab_entry
     if v25_11 {
         b.u16(0); // segment_size
     }
     b.into_bytes()
+}
+
+/// Decodes a `RESPONSE_SUBMIT_BATCH_JOB` body into the new job's number and the words of the
+/// site's submit plugin for the user.
+pub(crate) fn submitted(
+    body: &[u8],
+    protocol: Protocol,
+) -> Result<(JobId, Option<String>), DecodeError> {
+    let u = &mut Unpack::new(body);
+    if protocol >= Protocol::V25_11 {
+        let _sluid = u.u64()?;
+    }
+    let job_id = u.u32()?;
+    let _step_id = u.u32()?;
+    if protocol >= Protocol::V25_11 {
+        let _step_het_comp = u.u32()?;
+    }
+    let _error_code = u.u32()?;
+    let job_submit_user_msg = u.str()?;
+    u.finish()?;
+    Ok((JobId(job_id), job_submit_user_msg))
 }
 
 #[cfg(test)]
@@ -254,6 +326,9 @@ mod tests {
             .position(|(ours, theirs)| ours != theirs)
             .or((ours.len() != theirs.len()).then_some(ours.len().min(theirs.len())))
     }
+
+    const SESSION_23_11: u32 = 0x2a0;
+    const SESSION_25_11: u32 = 0x288;
 
     fn job_4() -> JobDescription {
         JobDescription {
@@ -301,6 +376,95 @@ mod tests {
         for (protocol, update) in sent!("update") {
             let ours = encode(&changed, protocol);
             assert_eq!(first_difference(&ours, update), None, "{protocol:?}");
+        }
+    }
+
+    #[test]
+    fn a_submission_is_answered_with_the_jobs_number() {
+        let replies = [
+            (
+                Protocol::V23_11,
+                &include_bytes!("../../tests/fixtures/23.11/submitted.bin")[..],
+            ),
+            (
+                Protocol::V25_11,
+                &include_bytes!("../../tests/fixtures/25.11/submitted.bin")[..],
+            ),
+        ];
+        for (protocol, reply) in replies {
+            assert_eq!(submitted(reply, protocol), Ok((JobId(9), None)));
+            for len in 0..reply.len() {
+                assert!(submitted(&reply[..len], protocol).is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn a_submission_matches_sbatchs_byte_for_byte() {
+        // The session of the sbatch that was recorded under each anchor.
+        let sessions = [SESSION_23_11, SESSION_25_11];
+        for ((protocol, submit), alloc_sid) in sent!("submit").into_iter().zip(sessions) {
+            let v25_11 = protocol >= Protocol::V25_11;
+            let tres_per_task = if v25_11 { "cpu=2" } else { "cpu:2" };
+            // sbatch adds every variable after the first two to the environment it was run in.
+            let mut environment = vec![
+                "PATH=/usr/bin:/bin".to_owned(),
+                "SLURM_CONF=/tmp/proxied.conf".to_owned(),
+            ];
+            if !v25_11 {
+                environment.push("SLURM_JOB_NAME=align".to_owned());
+            }
+            environment.extend(
+                [
+                    "SLURM_PRIO_PROCESS=0",
+                    "SLURM_SUBMIT_DIR=/tmp",
+                    "SLURM_SUBMIT_HOST=cluster",
+                    "SLURM_UMASK=0000",
+                    &format!("SLURM_TRES_PER_TASK={tres_per_task}"),
+                    "OMPI_MCA_plm_slurm_args=--external-launcher",
+                    "PRTE_MCA_plm_slurm_args=--external-launcher",
+                    "HYDRA_BOOTSTRAP=slurm",
+                    "HYDRA_LAUNCHER_EXTRA_ARGS=--external-launcher",
+                    "I_MPI_HYDRA_BOOTSTRAP=slurm",
+                    "I_MPI_HYDRA_BOOTSTRAP_EXEC_EXTRA_ARGS=--external-launcher",
+                    "SLURM_CPUS_PER_TASK=2",
+                    "SLURM_NPROCS=2",
+                    "SLURM_NTASKS=2",
+                ]
+                .map(str::to_owned),
+            );
+            let job = JobDescription {
+                script: Some(include_str!("../../tests/fixtures/23.11/requests/submit.sh").into()),
+                argv: ["fixtures/requests/submit.sh", "first", "second"]
+                    .map(str::to_owned)
+                    .to_vec(),
+                environment,
+                submit_line: Some(
+                    "sbatch --propagate=NONE --hold --job-name=align --partition=long \
+                     --account=lab --qos=normal --time=10 --ntasks=2 --cpus-per-task=2 --nodes=1 \
+                     --mem=100 --chdir=/home/alice --output=align-%j.out --error=align-%j.err \
+                     fixtures/requests/submit.sh first second"
+                        .into(),
+                ),
+                alloc_sid: Some(alloc_sid),
+                name: Some("align".into()),
+                partition: Some("long".into()),
+                account: Some("lab".into()),
+                qos: Some("normal".into()),
+                priority: Some(Limit::Finite(0)),
+                time_limit: Some(Limit::Finite(Duration::from_secs(600))),
+                num_tasks: Some(2),
+                cpus_per_task: Some(2),
+                min_nodes: Some(1),
+                max_nodes: Some(1),
+                pn_min_memory: Some(Memory::PerNode(100)),
+                work_dir: Some("/home/alice".into()),
+                std_out: Some("align-%j.out".into()),
+                std_err: Some("align-%j.err".into()),
+                ..JobDescription::default()
+            };
+            let ours = encode(&job, protocol);
+            assert_eq!(first_difference(&ours, submit), None, "{protocol:?}");
         }
     }
 }

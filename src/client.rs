@@ -12,7 +12,7 @@ use std::time::Duration;
 use crate::auth::Auth;
 use crate::configuration::Configuration;
 use crate::error::{DecodeError, Error, ReturnCode};
-use crate::job::{Job, JobId, JobUpdate};
+use crate::job::{BatchJob, Job, JobId, JobUpdate};
 use crate::license::License;
 use crate::limit::Limit;
 use crate::listing::Listing;
@@ -536,6 +536,40 @@ impl Client {
             .await?;
         rpc::licenses::decode(&body, self.protocol)
             .map_err(|source| Error::Decode { message, source })
+    }
+
+    /// Submits a batch job and returns its number. The controller takes the job's owner and the
+    /// submitting host from the request's credential.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers, it refuses the job, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// use slurm_client::BatchJob;
+    ///
+    /// let job = BatchJob::new("#!/bin/sh\nhostname\n").partition("30mins").cpus(4);
+    /// let submitted = slurm.submit(&job).await?;
+    /// println!("Submitted batch job {submitted}");
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn submit(&self, job: &BatchJob) -> Result<JobId, Error> {
+        let message = MessageType::RESPONSE_SUBMIT_BATCH_JOB;
+        let request = rpc::job_description::encode(&job.0, self.protocol);
+        let body = self
+            .call(MessageType::REQUEST_SUBMIT_BATCH_JOB, &request, message)
+            .await?;
+        let (submitted, words) = rpc::job_description::submitted(&body, self.protocol)
+            .map_err(|source| Error::Decode { message, source })?;
+        // sbatch prints what the site's submit plugin says to the user, and this logs it.
+        if let Some(words) = words {
+            tracing::info!("slurmctld: {words}");
+        }
+        Ok(submitted)
     }
 
     /// Cancels a job: its steps are killed and it leaves the queue.
@@ -1173,7 +1207,9 @@ mod tests {
         // The requests of Slurm's own commands, which the encoders must match byte for byte. The
         // commands that end a job come last.
         let update = MessageType::REQUEST_UPDATE_JOB;
-        let commands: [(&str, MessageType, &[&str]); 8] = [
+        std::fs::create_dir_all("fixtures/requests").unwrap();
+        std::fs::write("fixtures/requests/submit.sh", "#!/bin/sh\necho \"$@\"\n").unwrap();
+        let commands: [(&str, MessageType, &[&str]); 9] = [
             ("hold", update, &["scontrol", "hold", "4"]),
             ("release", update, &["scontrol", "release", "4"]),
             (
@@ -1215,8 +1251,31 @@ mod tests {
                 MessageType::REQUEST_JOB_REQUEUE,
                 &["scontrol", "requeue", "1"],
             ),
+            (
+                "submit",
+                MessageType::REQUEST_SUBMIT_BATCH_JOB,
+                &[
+                    "sbatch",
+                    "--propagate=NONE",
+                    "--hold",
+                    "--job-name=align",
+                    "--partition=long",
+                    "--account=lab",
+                    "--qos=normal",
+                    "--time=10",
+                    "--ntasks=2",
+                    "--cpus-per-task=2",
+                    "--nodes=1",
+                    "--mem=100",
+                    "--chdir=/home/alice",
+                    "--output=align-%j.out",
+                    "--error=align-%j.err",
+                    "fixtures/requests/submit.sh",
+                    "first",
+                    "second",
+                ],
+            ),
         ];
-        std::fs::create_dir_all("fixtures/requests").unwrap();
         for (name, message, command) in commands {
             let controller = &slurm.config.controllers[0];
             match request_of(command, message, controller).await {
@@ -1226,6 +1285,18 @@ mod tests {
                 None => println!("{command:?} sent no {message}"),
             }
         }
+
+        let job = BatchJob::new("#!/bin/sh\ntrue\n").held();
+        let request = rpc::job_description::encode(&job.0, slurm.protocol);
+        let body = slurm
+            .call(
+                MessageType::REQUEST_SUBMIT_BATCH_JOB,
+                &request,
+                MessageType::RESPONSE_SUBMIT_BATCH_JOB,
+            )
+            .await
+            .unwrap();
+        std::fs::write("fixtures/submitted.bin", body).unwrap();
     }
 
     async fn read_frame(stream: &mut tokio::net::TcpStream) -> Vec<u8> {
@@ -1254,8 +1325,9 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let conf = std::fs::read_to_string("/etc/slurm/slurm.conf").unwrap();
         let conf = conf.replace("SlurmctldHost=cluster", "SlurmctldHost=cluster(127.0.0.1)");
-        let path = format!("proxied-{port}.conf");
-        std::fs::write(&path, format!("{conf}\nSlurmctldPort={port}\n")).unwrap();
+        // sbatch sends this path in its environment, so it is the same for every command.
+        let path = "proxied.conf";
+        std::fs::write(path, format!("{conf}\nSlurmctldPort={port}\n")).unwrap();
 
         let sent = Arc::new(std::sync::Mutex::new(None));
         let seen = sent.clone();
@@ -1276,10 +1348,13 @@ mod tests {
             }
         });
         let command: Vec<String> = command.iter().map(|&word| word.to_owned()).collect();
-        let conf = std::env::current_dir().unwrap().join(&path);
+        let conf = std::env::current_dir().unwrap().join(path);
         tokio::task::spawn_blocking(move || {
             std::process::Command::new(&command[0])
                 .args(&command[1..])
+                // sbatch sends its environment, so the recorded one is kept short.
+                .env_clear()
+                .env("PATH", "/usr/bin:/bin")
                 .env("SLURM_CONF", conf)
                 .status()
                 .unwrap()

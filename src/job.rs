@@ -1,8 +1,10 @@
 //! Jobs, as slurmctld reports them.
 
+mod batch;
 mod reasons;
 mod update;
 
+pub use batch::BatchJob;
 pub use update::JobUpdate;
 
 use std::fmt;

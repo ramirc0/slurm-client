@@ -57,8 +57,8 @@ pub use error::{DecodeError, Error, JobRefusal, ReturnCode};
 pub use gres::{Gres, GresEntry, GresError};
 pub use hostlist::{Hostlist, HostlistError};
 pub use job::{
-    ExitCode, Job, JobBaseState, JobFlags, JobId, JobResources, JobShared, JobState, JobStateFlags,
-    JobUpdate, MailFlags, MultiCore, StateReason,
+    BatchJob, ExitCode, Job, JobBaseState, JobFlags, JobId, JobResources, JobShared, JobState,
+    JobStateFlags, JobUpdate, MailFlags, MultiCore, StateReason,
 };
 pub use license::License;
 pub use limit::Limit;

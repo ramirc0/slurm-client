@@ -6,7 +6,8 @@
 use std::time::Duration;
 
 use slurm_client::{
-    Client, Config, Error, Job, JobBaseState, JobUpdate, Limit, ReturnCode, StateReason,
+    BatchJob, Client, Config, Error, Job, JobBaseState, JobUpdate, Limit, Memory, ReturnCode,
+    StateReason,
 };
 
 const SIGCONT: u16 = 18;
@@ -110,4 +111,80 @@ async fn the_controller_refuses_alice_bobs_job() {
         );
     }
     assert_eq!(named(&slurm, "held").await, bobs);
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn a_submitted_job_runs_its_script_with_its_arguments() {
+    let slurm = slurm().await;
+    let job = BatchJob::new("#!/bin/sh\necho \"$@\" \"$GREETING\" \"$PWD\"\n")
+        .arguments(["first", "second"])
+        .environment([("PATH", "/usr/bin:/bin"), ("GREETING", "hello")])
+        .work_dir("/tmp")
+        .output("submitted-%j.out")
+        .memory(Memory::PerNode(50))
+        // A short job starts in the gap ahead of the jobs that wait for the whole node.
+        .time_limit(Limit::Finite(Duration::from_secs(60)));
+    let submitted = slurm.submit(&job).await.unwrap();
+
+    let mut state = JobBaseState::Pending;
+    for _ in 0..240 {
+        state = slurm.job(submitted).await.unwrap()[0].state.base;
+        if !matches!(state, JobBaseState::Pending | JobBaseState::Running) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    assert_eq!(state, JobBaseState::Completed);
+    let output = std::fs::read_to_string(format!("/tmp/submitted-{submitted}.out")).unwrap();
+    assert_eq!(output, "first second hello /tmp\n");
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn the_controller_keeps_what_a_submission_asks_for() {
+    let slurm = slurm().await;
+    let job = BatchJob::new("#!/bin/sh\ntrue\n")
+        .name("asked")
+        .partition("long")
+        .account("lab")
+        .qos("normal")
+        .tasks(2)
+        .cpus(2)
+        .nodes(1)
+        .memory(Memory::PerCpu(100))
+        .time_limit(Limit::Finite(Duration::from_secs(600)))
+        .work_dir("/home/alice")
+        .output("asked-%j.out")
+        .error("/tmp/asked-%j.err")
+        .held();
+    let submitted = slurm.submit(&job).await.unwrap();
+
+    let kept = &slurm.job(submitted).await.unwrap()[0];
+    // The request names no user, and the controller takes alice from its credential.
+    assert_eq!(kept.user_id, named(&slurm, "array").await.user_id);
+    assert_eq!(kept.name.as_deref(), Some("asked"));
+    assert_eq!(kept.partition.as_deref(), Some("long"));
+    assert_eq!(kept.account.as_deref(), Some("lab"));
+    assert_eq!(kept.qos.as_deref(), Some("normal"));
+    assert_eq!(kept.tasks, Some(2));
+    assert_eq!(kept.cpus_per_task, Some(2));
+    assert_eq!(kept.cpus, 4);
+    assert_eq!(kept.node_count, 1);
+    assert_eq!(kept.min_memory, Some(Memory::PerCpu(100)));
+    assert_eq!(
+        kept.time_limit,
+        Some(Limit::Finite(Duration::from_secs(600)))
+    );
+    assert_eq!(kept.work_dir.as_deref(), Some("/home/alice"));
+    assert_eq!(kept.std_out.as_deref(), Some("/home/alice/asked-%j.out"));
+    assert_eq!(kept.std_err.as_deref(), Some("/tmp/asked-%j.err"));
+    assert_eq!(kept.state_reason, StateReason::WAIT_HELD_USER);
+    slurm.cancel(submitted).await.unwrap();
+
+    let nowhere = BatchJob::new("#!/bin/sh\ntrue\n").partition("nowhere");
+    assert!(matches!(
+        slurm.submit(&nowhere).await,
+        Err(Error::Slurm(ReturnCode::ESLURM_INVALID_PARTITION_NAME))
+    ));
 }
