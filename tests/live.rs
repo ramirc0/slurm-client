@@ -1452,12 +1452,15 @@ fn shown_tres_pairs(shown: &Value) -> Vec<(u64, u64)> {
 async fn accounting_jobs_match_sacct() {
     let slurm = slurm().await;
     // sacct shows the caller's own jobs.
-    let shown = json("sacct", &["--json", "--starttime", "now-2days"]);
-    let shown: Vec<&Value> = shown["jobs"].as_array().unwrap().iter().take(20).collect();
-    assert!(!shown.is_empty(), "sacct shows no job of the last two days");
-    let ids = shown
-        .iter()
-        .map(|job| JobId(u32::try_from(job["job_id"].as_u64().unwrap()).unwrap()));
+    let recent = json("sacct", &["--json", "--starttime", "now-2days"]);
+    let recent = recent["jobs"].as_array().unwrap().iter().take(20);
+    let ids: Vec<u64> = recent.map(|job| job["job_id"].as_u64().unwrap()).collect();
+    assert!(!ids.is_empty(), "sacct shows no job of the last two days");
+    // A time window leaves out the steps that ended before it, and a query by job does not.
+    let listed: Vec<String> = ids.iter().map(ToString::to_string).collect();
+    let shown = json("sacct", &["--json", "--jobs", &listed.join(",")]);
+    let shown: Vec<&Value> = shown["jobs"].as_array().unwrap().iter().collect();
+    let ids = ids.into_iter().map(|id| JobId(u32::try_from(id).unwrap()));
     let mut accounting = slurm.accounting().await.unwrap();
     let jobs = accounting.jobs(&JobQuery::by_id(ids)).await.unwrap();
     let kinds = accounting.tres().await.unwrap();
