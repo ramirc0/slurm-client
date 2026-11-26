@@ -31,6 +31,29 @@ pub enum Auth {
 }
 
 impl Auth {
+    /// The daemon that runs on this host, for a client that reads no slurm.conf: munged when its
+    /// socket exists, else slurmd's or sackd's SACK socket. `None` when neither exists.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use slurm_client::Auth;
+    ///
+    /// match Auth::discover() {
+    ///     Some(auth) => assert!(auth.socket().exists()),
+    ///     None => println!("this host runs neither munged nor a SACK socket"),
+    /// }
+    /// ```
+    pub fn discover() -> Option<Self> {
+        let munge = PathBuf::from(munge::SOCKET);
+        if munge.exists() {
+            return Some(Self::Munge { socket: munge });
+        }
+        Some(sack::socket())
+            .filter(|socket| socket.exists())
+            .map(|socket| Self::Slurm { socket })
+    }
+
     /// The socket the daemon listens on.
     ///
     /// # Examples
