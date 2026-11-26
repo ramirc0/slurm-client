@@ -12,8 +12,9 @@ const FLOAT_MULT: f64 = 1_000_000.0;
 const NO_VAL16: u16 = 0xfffe;
 const INFINITE16: u16 = 0xffff;
 pub(crate) const NO_VAL: u32 = 0xffff_fffe;
-const INFINITE: u32 = 0xffff_ffff;
-const NO_VAL64: u64 = 0xffff_ffff_ffff_fffe;
+pub(crate) const INFINITE: u32 = 0xffff_ffff;
+pub(crate) const NO_VAL64: u64 = 0xffff_ffff_ffff_fffe;
+pub(crate) const INFINITE64: u64 = 0xffff_ffff_ffff_ffff;
 
 /// Reads values in the order the sender packed them.
 pub(crate) struct Unpack<'a> {
@@ -231,6 +232,24 @@ impl<'a> Unpack<'a> {
     pub(crate) fn double_array(&mut self) -> Result<Vec<f64>, DecodeError> {
         let count = self.count(8)?;
         (0..count).map(|_| self.double()).collect()
+    }
+
+    /// A counted array of long doubles, which Slurm packs as decimal strings. A NaN reads as zero,
+    /// as libslurm reads it.
+    pub(crate) fn long_double_array(&mut self) -> Result<Vec<f64>, DecodeError> {
+        let count = self.count(4)?;
+        (0..count)
+            .map(|_| {
+                let offset = self.at;
+                let number: f64 = self.str()?.and_then(|text| text.parse().ok()).ok_or(
+                    DecodeError::Unsupported {
+                        offset,
+                        what: "long double",
+                    },
+                )?;
+                Ok(if number.is_nan() { 0.0 } else { number })
+            })
+            .collect()
     }
 
     /// A counted array of strings. A null string reads as empty.

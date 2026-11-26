@@ -17,6 +17,7 @@ use crate::partition::Partition;
 use crate::priority::JobPriority;
 use crate::protocol::Protocol;
 use crate::reservation::Reservation;
+use crate::share::Shares;
 use crate::step::Step;
 use crate::user::Uid;
 use crate::{conf, frame, rpc};
@@ -392,6 +393,32 @@ impl Client {
             .map_err(|source| Error::Decode { message, source })
     }
 
+    /// The fair-share standing of every account and user the caller may see.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers, it refuses, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// for association in slurm.shares().await?.associations {
+    ///     println!("{} has used {}", association.name, association.raw_usage);
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn shares(&self) -> Result<Shares, Error> {
+        let message = MessageType::RESPONSE_SHARE_INFO;
+        let request = rpc::shares::request(self.protocol);
+        let body = self
+            .call(MessageType::REQUEST_SHARE_INFO, &request, message)
+            .await?;
+        rpc::shares::decode(&body, self.protocol)
+            .map_err(|source| Error::Decode { message, source })
+    }
+
     /// Every reservation.
     ///
     /// # Errors
@@ -737,6 +764,12 @@ mod tests {
                 MessageType::REQUEST_RESERVATION_INFO,
                 rpc::reservations::request(slurm.protocol),
                 MessageType::RESPONSE_RESERVATION_INFO,
+            ),
+            (
+                "shares",
+                MessageType::REQUEST_SHARE_INFO,
+                rpc::shares::request(slurm.protocol),
+                MessageType::RESPONSE_SHARE_INFO,
             ),
             (
                 "steps",

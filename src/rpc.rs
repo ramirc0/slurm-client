@@ -8,6 +8,7 @@ pub(crate) mod nodes;
 pub(crate) mod partitions;
 pub(crate) mod priorities;
 pub(crate) mod reservations;
+pub(crate) mod shares;
 pub(crate) mod steps;
 
 use crate::error::{DecodeError, ReturnCode};

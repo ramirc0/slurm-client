@@ -39,6 +39,7 @@ mod priority;
 mod protocol;
 mod reservation;
 mod rpc;
+mod share;
 mod step;
 mod tres;
 mod user;
@@ -64,6 +65,7 @@ pub use partition::{
 pub use priority::{JobPriority, Priority, PriorityFactors, TresPriority};
 pub use protocol::Protocol;
 pub use reservation::{Reservation, ReservationFlags, ReservedCores};
+pub use share::{AssociationShares, RawShares, Shares, TresShares};
 pub use step::{Step, StepId};
 pub use tres::{Tres, TresCount, TresError};
 pub use user::{Gid, Uid};

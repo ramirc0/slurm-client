@@ -9,7 +9,7 @@ use std::time::Duration;
 use serde_json::Value;
 use slurm_client::{
     Client, Config, ExitCode, Job, JobBaseState, JobId, Limit, Memory, NodeBaseState, NodeState,
-    Oversubscribe, Partition, PartitionFlags, PartitionState, Priority, Step, Uid,
+    Oversubscribe, Partition, PartitionFlags, PartitionState, Priority, RawShares, Step, Uid,
 };
 
 /// The JSON a Slurm command prints.
@@ -916,4 +916,118 @@ async fn priorities_match_sprio() {
         "compared {compared} of {}",
         priorities.len()
     );
+}
+
+#[tokio::test]
+#[ignore = "needs a live slurmctld"]
+async fn shares_match_sshare() {
+    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let shares = slurm.shares().await.unwrap();
+    // sshare prints an infinite level as a bare `Infinity`, which is not JSON.
+    let output = Command::new("sshare")
+        .args(["--all", "--json"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "sshare failed");
+    let output = String::from_utf8(output.stdout)
+        .unwrap()
+        .replace(": Infinity", ": \"Infinity\"");
+    let shown: Value = serde_json::from_str(&output).unwrap();
+    let shown = &shown["shares"];
+    assert_eq!(shares.total_shares, shown["total_shares"]);
+    let shown = shown["shares"].as_array().unwrap();
+    assert_eq!(shares.associations.len(), shown.len());
+    for (association, shown) in shares.associations.iter().zip(shown) {
+        let name = &association.name;
+        assert_eq!(association.id, shown["id"], "{name}");
+        assert_eq!(name.as_str(), shown["name"]);
+        assert_eq!(
+            text(association.cluster.as_ref()),
+            shown["cluster"],
+            "{name}"
+        );
+        assert_eq!(text(association.parent.as_ref()), shown["parent"], "{name}");
+        assert_eq!(
+            text(association.partition.as_ref()),
+            shown["partition"],
+            "{name}"
+        );
+        let kind = if association.is_user {
+            "USER"
+        } else {
+            "ASSOCIATION"
+        };
+        assert_eq!(kind, shown["type"][0], "{name}");
+        let raw_shares = match association.raw_shares {
+            None => None,
+            Some(RawShares::Parent) => Some(0x7fff_ffff),
+            Some(RawShares::Count(count)) => Some(count),
+        };
+        assert_eq!(
+            raw_shares.map(|shares| Limit::Finite(u64::from(shares))),
+            limit(&shown["shares"]),
+            "{name}"
+        );
+        // Slurm's JSON prints an unset fraction as its sentinel.
+        let fraction = |value: Option<f64>| match value {
+            None => Value::from(f64::from(u32::MAX - 1)),
+            Some(f64::INFINITY) => Value::from("Infinity"),
+            Some(value) => Value::from(value),
+        };
+        assert_eq!(
+            fraction(association.normalized_shares),
+            shown["shares_normalized"]["number"],
+            "{name}"
+        );
+        assert_eq!(
+            association.normalized_usage.unwrap_or(0.0),
+            shown["usage_normalized"]["number"],
+            "{name}"
+        );
+        assert_eq!(
+            association.normalized_usage.is_some(),
+            shown["usage_normalized"]["set"],
+            "{name}"
+        );
+        assert_eq!(
+            fraction(association.effective_usage),
+            shown["effective_usage"],
+            "{name}"
+        );
+        assert_eq!(association.raw_usage, shown["usage"], "{name}");
+        assert_eq!(
+            fraction(association.fair_share),
+            shown["fairshare"]["factor"],
+            "{name}"
+        );
+        assert_eq!(
+            fraction(association.level_fair_share),
+            shown["fairshare"]["level"],
+            "{name}"
+        );
+        let shown = &shown["tres"];
+        assert_eq!(
+            association.tres.len(),
+            shown["usage"].as_array().unwrap().len(),
+            "{name}"
+        );
+        for (index, tres) in association.tres.iter().enumerate() {
+            let resource = &tres.name;
+            let run = &shown["run_seconds"][index];
+            assert_eq!(resource.as_str(), run["name"], "{name}");
+            assert_eq!(
+                tres.running_seconds, run["value"]["number"],
+                "{name} {resource}"
+            );
+            assert_eq!(
+                tres.group_minutes,
+                limit(&shown["group_minutes"][index]["value"]),
+                "{name} {resource}"
+            );
+            assert_eq!(
+                tres.raw_usage, shown["usage"][index]["value"],
+                "{name} {resource}"
+            );
+        }
+    }
 }

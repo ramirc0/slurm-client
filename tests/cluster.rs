@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use slurm_client::{
     Auth, Client, Config, Error, JobBaseState, JobId, Limit, MailFlags, Memory, NodeBaseState,
-    Oversubscribe, PartitionFlags, PartitionState, Priority, ReservationFlags, StateReason, StepId,
-    Uid,
+    Oversubscribe, PartitionFlags, PartitionState, Priority, RawShares, ReservationFlags,
+    StateReason, StepId, Uid,
 };
 
 async fn slurm() -> Client {
@@ -237,4 +237,32 @@ async fn waiting_jobs_have_weighed_and_pinned_priorities() {
     let cpu = &factors.tres[0];
     assert_eq!((cpu.name.as_str(), cpu.weight), ("cpu", 50.0));
     assert_eq!(pinned.priority, Priority::Fixed(77.0));
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn shares_follow_the_account_tree() {
+    let shares = slurm().await.shares().await.unwrap();
+    let names: Vec<(&str, bool)> = shares
+        .associations
+        .iter()
+        .map(|association| (association.name.as_str(), association.is_user))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("root", false),
+            ("root", true),
+            ("lab", false),
+            ("alice", true),
+            ("bob", true)
+        ]
+    );
+    let alice = &shares.associations[3];
+    assert_eq!(alice.parent.as_deref(), Some("lab"));
+    assert_eq!(alice.raw_shares, Some(RawShares::Count(1)));
+    assert_eq!(alice.normalized_shares, Some(0.5));
+    assert_eq!(alice.tres[0].name, "cpu");
+    assert_eq!(alice.tres[0].group_minutes, Some(Limit::Unlimited));
+    assert_eq!(shares.associations[0].raw_shares, None);
 }
