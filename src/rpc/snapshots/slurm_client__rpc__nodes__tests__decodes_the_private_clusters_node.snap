@@ -4,7 +4,7 @@ expression: "decode(FIXTURE, Protocol::V23_11).unwrap()"
 ---
 Listing {
     updated: SystemTime {
-        tv_sec: 1795676295,
+        tv_sec: 1795676680,
         tv_nsec: 0,
     },
     records: [
@@ -20,7 +20,7 @@ Listing {
             port: 6818,
             next_state: None,
             state: NodeState {
-                base: Idle,
+                base: Mixed,
                 flags: NodeStateFlags(
                     0x0,
                 ),
@@ -43,10 +43,10 @@ Listing {
             specialized_cpus: None,
             effective_cpus: 4,
             cpu_load: Some(
-                14.03,
+                13.87,
             ),
             free_memory: Some(
-                617179,
+                615143,
             ),
             weight: 1,
             reason_uid: None,
@@ -58,7 +58,7 @@ Listing {
             ),
             last_busy: Some(
                 SystemTime {
-                    tv_sec: 1795676293,
+                    tv_sec: 1795676677,
                     tv_nsec: 0,
                 },
             ),
@@ -66,19 +66,27 @@ Listing {
             resume_after: None,
             slurmd_start_time: Some(
                 SystemTime {
-                    tv_sec: 1795676293,
+                    tv_sec: 1795676676,
                     tv_nsec: 0,
                 },
             ),
-            alloc_cpus: 0,
-            alloc_memory: 0,
-            alloc_tres: None,
-            alloc_tres_weighted: 0.0,
+            alloc_cpus: 2,
+            alloc_memory: 100,
+            alloc_tres: Some(
+                "cpu=2,mem=100M",
+            ),
+            alloc_tres_weighted: 2.0,
             architecture: Some(
                 "x86_64",
             ),
-            features: [],
-            active_features: [],
+            features: [
+                "fast",
+                "avx",
+            ],
+            active_features: [
+                "fast",
+                "avx",
+            ],
             gres: None,
             gres_drain: Some(
                 "N/A",

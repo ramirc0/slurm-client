@@ -2,6 +2,7 @@
 //! I/O. Every function takes the protocol version, and each walk reads one field per line, in wire
 //! order and under its C name, so it can be checked against Slurm's `slurm_protocol_pack.c`.
 
+pub(crate) mod jobs;
 pub(crate) mod nodes;
 pub(crate) mod partitions;
 

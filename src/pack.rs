@@ -101,6 +101,11 @@ impl<'a> Unpack<'a> {
         })
     }
 
+    /// A 16-bit integer, with `NO_VAL16` as `None`.
+    pub(crate) fn opt_u16(&mut self) -> Result<Option<u16>, DecodeError> {
+        Ok(Some(self.u16()?).filter(|&value| value != NO_VAL16))
+    }
+
     /// A 32-bit integer, with `NO_VAL` as `None`.
     pub(crate) fn opt_u32(&mut self) -> Result<Option<u32>, DecodeError> {
         Ok(Some(self.u32()?).filter(|&value| value != NO_VAL))
@@ -187,6 +192,47 @@ impl<'a> Unpack<'a> {
             return Ok(Vec::new());
         }
         self.records(count, item)
+    }
+
+    /// A count that the items after it must fit. Each item takes at least `item_len` bytes, so a
+    /// count the remaining bytes cannot hold is refused before anything is allocated for it.
+    fn count(&mut self, item_len: usize) -> Result<usize, DecodeError> {
+        let offset = self.at;
+        let count = self.u32()? as usize;
+        if count.saturating_mul(item_len) > self.remaining() {
+            return Err(DecodeError::Truncated {
+                offset,
+                wanted: count.saturating_mul(item_len),
+                remaining: self.remaining(),
+            });
+        }
+        Ok(count)
+    }
+
+    /// A counted array of 16-bit integers.
+    pub(crate) fn u16_array(&mut self) -> Result<Vec<u16>, DecodeError> {
+        let count = self.count(2)?;
+        (0..count).map(|_| self.u16()).collect()
+    }
+
+    /// A counted array of 32-bit integers.
+    pub(crate) fn u32_array(&mut self) -> Result<Vec<u32>, DecodeError> {
+        let count = self.count(4)?;
+        (0..count).map(|_| self.u32()).collect()
+    }
+
+    /// A counted array of 64-bit integers.
+    pub(crate) fn u64_array(&mut self) -> Result<Vec<u64>, DecodeError> {
+        let count = self.count(8)?;
+        (0..count).map(|_| self.u64()).collect()
+    }
+
+    /// A counted array of strings. A null string reads as empty.
+    pub(crate) fn str_array(&mut self) -> Result<Vec<String>, DecodeError> {
+        let count = self.count(4)?;
+        (0..count)
+            .map(|_| Ok(self.str()?.unwrap_or_default()))
+            .collect()
     }
 
     /// The set bits of a bitmap packed as its size and a hex mask such as `0x0F00`, in ascending

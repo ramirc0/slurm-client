@@ -8,8 +8,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 use slurm_client::{
-    Client, Config, Limit, Memory, NodeBaseState, NodeState, Oversubscribe, Partition,
-    PartitionFlags, PartitionState,
+    Client, Config, ExitCode, Job, JobBaseState, JobId, Limit, Memory, NodeBaseState, NodeState,
+    Oversubscribe, Partition, PartitionFlags, PartitionState, Uid,
 };
 
 /// The JSON a Slurm command prints.
@@ -338,4 +338,241 @@ fn csv_of(list: &Value) -> String {
         .map(|item| item.as_str().unwrap())
         .collect();
     items.join(",")
+}
+
+fn job_state_name(state: JobBaseState) -> &'static str {
+    match state {
+        JobBaseState::Pending => "PENDING",
+        JobBaseState::Running => "RUNNING",
+        JobBaseState::Suspended => "SUSPENDED",
+        JobBaseState::Completed => "COMPLETED",
+        JobBaseState::Cancelled => "CANCELLED",
+        JobBaseState::Failed => "FAILED",
+        JobBaseState::Timeout => "TIMEOUT",
+        JobBaseState::NodeFail => "NODE_FAIL",
+        JobBaseState::Preempted => "PREEMPTED",
+        JobBaseState::BootFail => "BOOT_FAIL",
+        JobBaseState::Deadline => "DEADLINE",
+        JobBaseState::OutOfMemory => "OUT_OF_MEMORY",
+        other => panic!("unknown job state {other:?}"),
+    }
+}
+
+/// A value Slurm prints as a `{set, infinite, number}` triple, where unset reads as zero.
+fn number(value: &Value) -> u64 {
+    value["number"].as_u64().unwrap()
+}
+
+fn assert_job_matches_squeue(job: &Job, shown: &Value) {
+    let id = job.id;
+    assert_eq!(text(job.name.as_ref()), shown["name"], "{id}");
+    assert_eq!(job.user_id.0, shown["user_id"], "{id}");
+    assert_eq!(job.group_id.0, shown["group_id"], "{id}");
+    assert_eq!(text(job.account.as_ref()), shown["account"], "{id}");
+    assert_eq!(text(job.partition.as_ref()), shown["partition"], "{id}");
+    assert_eq!(text(job.qos.as_ref()), shown["qos"], "{id}");
+    assert_eq!(text(job.cluster.as_ref()), shown["cluster"], "{id}");
+    assert_eq!(job.nodes.as_str(), shown["nodes"], "{id}");
+    assert_eq!(text(job.batch_host.as_ref()), shown["batch_host"], "{id}");
+    assert_eq!(
+        text(job.alloc_node.as_ref()),
+        shown["allocating_node"],
+        "{id}"
+    );
+    assert_eq!(text(job.command.as_ref()), shown["command"], "{id}");
+    assert_eq!(
+        text(job.work_dir.as_ref()),
+        shown["current_working_directory"],
+        "{id}"
+    );
+    // Slurm's commands fill in the default paths and expand patterns such as `%j` themselves.
+    for (path, shown) in [
+        (&job.std_out, &shown["standard_output"]),
+        (&job.std_err, &shown["standard_error"]),
+        (&job.std_in, &shown["standard_input"]),
+    ] {
+        if let Some(path) = path.as_ref().filter(|path| !path.contains('%')) {
+            assert_eq!(path, shown, "{id}");
+        }
+    }
+    assert_eq!(text(job.tres_req.as_ref()), shown["tres_req_str"], "{id}");
+    assert_eq!(
+        text(job.tres_alloc.as_ref()),
+        shown["tres_alloc_str"],
+        "{id}"
+    );
+    assert_eq!(
+        text(job.tres_per_task.as_ref()),
+        shown["tres_per_task"],
+        "{id}"
+    );
+    assert_eq!(
+        text(job.tres_per_node.as_ref()),
+        shown["tres_per_node"],
+        "{id}"
+    );
+    assert_eq!(
+        text(job.tres_per_job.as_ref()),
+        shown["tres_per_job"],
+        "{id}"
+    );
+    assert_eq!(
+        text(job.cpus_per_tres.as_ref()),
+        shown["cpus_per_tres"],
+        "{id}"
+    );
+    assert_eq!(
+        text(job.mem_per_tres.as_ref()),
+        shown["memory_per_tres"],
+        "{id}"
+    );
+    assert_eq!(text(job.features.as_ref()), shown["features"], "{id}");
+    assert_eq!(text(job.dependency.as_ref()), shown["dependency"], "{id}");
+    assert_eq!(text(job.licenses.as_ref()), shown["licenses"], "{id}");
+    assert_eq!(text(job.comment.as_ref()), shown["comment"], "{id}");
+    assert_eq!(text(job.mail_user.as_ref()), shown["mail_user"], "{id}");
+    assert_eq!(text(job.reservation.as_ref()), shown["resv_name"], "{id}");
+    assert_eq!(
+        text(job.required_nodes.as_ref()),
+        shown["required_nodes"],
+        "{id}"
+    );
+    assert_eq!(
+        text(job.excluded_nodes.as_ref()),
+        shown["excluded_nodes"],
+        "{id}"
+    );
+    assert_eq!(
+        text(job.state_description.as_ref()),
+        shown["state_description"],
+        "{id}"
+    );
+    assert_eq!(job.state_reason.to_string(), shown["state_reason"], "{id}");
+    assert_eq!(job.batch, shown["batch_flag"], "{id}");
+    assert_eq!(job.requeue, shown["requeue"], "{id}");
+    assert_eq!(job.reboot, shown["reboot"], "{id}");
+    assert_eq!(job.contiguous, shown["contiguous"], "{id}");
+    assert_eq!(job.restart_count, shown["restart_cnt"], "{id}");
+    assert_eq!(job.nice, shown["nice"], "{id}");
+    assert_eq!(job.association_id, shown["association_id"], "{id}");
+    assert_eq!(u64::from(job.cpus), number(&shown["cpus"]), "{id}");
+    assert_eq!(
+        u64::from(job.node_count),
+        number(&shown["node_count"]),
+        "{id}"
+    );
+    assert_eq!(
+        u64::from(job.min_cpus_per_node),
+        number(&shown["minimum_cpus_per_node"]),
+        "{id}"
+    );
+    assert_eq!(
+        u64::from(job.array_job_id.map_or(0, |array| array.0)),
+        number(&shown["array_job_id"]),
+        "{id}"
+    );
+    assert_eq!(
+        job.array_task_id.map(u64::from),
+        limit(&shown["array_task_id"]).and_then(Limit::finite),
+        "{id}"
+    );
+    assert_eq!(minutes(job.time_limit), limit(&shown["time_limit"]), "{id}");
+    assert_eq!(
+        seconds(job.submit_time),
+        number(&shown["submit_time"]),
+        "{id}"
+    );
+    assert_eq!(
+        seconds(job.eligible_time),
+        number(&shown["eligible_time"]),
+        "{id}"
+    );
+    assert_eq!(
+        seconds(job.accrue_time),
+        number(&shown["accrue_time"]),
+        "{id}"
+    );
+    assert_eq!(seconds(job.deadline), number(&shown["deadline"]), "{id}");
+    assert_eq!(
+        job.billable_tres,
+        shown["billable_tres"]["number"]
+            .as_f64()
+            .filter(|_| shown["billable_tres"]["set"] == true),
+        "{id}"
+    );
+    let memory = match job.min_memory {
+        Some(Memory::PerCpu(megabytes)) => (megabytes, 0),
+        Some(Memory::PerNode(megabytes)) => (0, megabytes),
+        None => (0, 0),
+    };
+    assert_eq!(
+        memory,
+        (
+            number(&shown["memory_per_cpu"]),
+            number(&shown["memory_per_node"])
+        ),
+        "{id}"
+    );
+    assert_eq!(
+        job.cpus_per_task.map(u64::from),
+        limit(&shown["cpus_per_task"]).and_then(Limit::finite),
+        "{id}"
+    );
+    let exit = match job.exit_code {
+        ExitCode::Exited(status) => (u64::from(status), 0),
+        ExitCode::Signaled(signal) => (0, u64::from(signal)),
+    };
+    let shown_exit = &shown["exit_code"];
+    assert_eq!(
+        exit,
+        (
+            number(&shown_exit["return_code"]),
+            number(&shown_exit["signal"]["id"])
+        ),
+        "{id}"
+    );
+    assert_eq!(
+        job.gres_detail.len(),
+        shown["gres_detail"].as_array().unwrap().len(),
+        "{id}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs a live slurmctld"]
+async fn jobs_match_squeue() {
+    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let jobs = slurm.jobs().await.unwrap().records;
+    let shown = json("squeue", &["--all", "--json"]);
+    let shown = shown["jobs"].as_array().unwrap();
+    let mut compared = 0;
+    for job in &jobs {
+        // The two snapshots are moments apart, so a job may be in one only or have moved on.
+        let Some(shown) = shown.iter().find(|shown| shown["job_id"] == job.id.0) else {
+            continue;
+        };
+        if shown["job_state"][0] != job_state_name(job.state.base)
+            || number(&shown["start_time"]) != seconds(job.start_time)
+        {
+            continue;
+        }
+        assert_job_matches_squeue(job, shown);
+        compared += 1;
+    }
+    assert!(
+        compared * 10 >= jobs.len() * 9,
+        "compared {compared} of {}",
+        jobs.len()
+    );
+
+    let mine = slurm.jobs_of(Uid(u32::MAX - 7)).await.unwrap();
+    assert!(mine.records.is_empty(), "no such user");
+    if let Some(job) = jobs.first() {
+        let records = slurm.job(job.id).await.unwrap();
+        assert!(records.iter().any(|record| record.id == job.id));
+        let owned = slurm.jobs_of(job.user_id).await.unwrap().records;
+        assert!(owned.iter().all(|owned| owned.user_id == job.user_id));
+        assert!(owned.iter().any(|owned| owned.id == job.id));
+    }
+    assert_eq!(slurm.job(JobId(u32::MAX - 7)).await.unwrap(), []);
 }

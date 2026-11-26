@@ -19,3 +19,21 @@ impl fmt::Display for Uid {
         self.0.fmt(f)
     }
 }
+
+/// A group's numeric ID on the cluster.
+///
+/// # Examples
+///
+/// ```
+/// use slurm_client::Gid;
+///
+/// assert_eq!(Gid(100).to_string(), "100");
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Gid(pub u32);
+
+impl fmt::Display for Gid {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}

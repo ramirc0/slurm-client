@@ -4,8 +4,8 @@
 //! Run with `just cluster-check`.
 
 use slurm_client::{
-    Auth, Client, Config, Error, Limit, Memory, NodeBaseState, Oversubscribe, PartitionFlags,
-    PartitionState,
+    Auth, Client, Config, Error, JobBaseState, JobId, Limit, MailFlags, Memory, NodeBaseState,
+    Oversubscribe, PartitionFlags, PartitionState, StateReason, Uid,
 };
 
 async fn slurm() -> Client {
@@ -80,4 +80,58 @@ async fn the_node_is_as_configured() {
         NodeBaseState::Idle | NodeBaseState::Mixed | NodeBaseState::Allocated
     ));
     assert!(node.boot_time.is_some());
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn jobs_are_as_submitted() {
+    let slurm = slurm().await;
+    let jobs = slurm.jobs().await.unwrap().records;
+    let named = |name: &str| {
+        jobs.iter()
+            .find(|job| job.name.as_deref() == Some(name))
+            .unwrap_or_else(|| panic!("no job named {name} among {jobs:?}"))
+    };
+
+    let running = named("running");
+    assert_eq!(running.state.base, JobBaseState::Running);
+    assert_eq!(running.user_id, Uid(1001), "alice");
+    assert_eq!(running.nodes.expand().unwrap(), ["cluster"]);
+    assert_eq!(running.cpus_per_task, Some(2));
+    assert_eq!(running.min_memory, Some(Memory::PerNode(100)));
+    assert_eq!(running.mail_type, MailFlags::END | MailFlags::FAIL);
+    assert_eq!(
+        running
+            .time_limit
+            .and_then(Limit::finite)
+            .map(|time| time.as_secs()),
+        Some(20 * 60)
+    );
+    let held = running.resources.as_ref().unwrap();
+    assert_eq!((held.cpu_count, held.cores.len()), (2, 2));
+    assert_eq!(held.memory_allocated, [100]);
+
+    let array = named("array");
+    assert_eq!(array.state.base, JobBaseState::Pending);
+    assert_eq!(array.array_tasks, vec![0..=9]);
+    assert_eq!(array.array_max_tasks, Some(2));
+    assert_eq!(array.priority, 0, "held");
+    assert_eq!(array.nice, 5);
+    assert_eq!(array.state_reason, StateReason::WAIT_HELD_USER);
+    assert_eq!(array.partition.as_deref(), Some("debug,long"));
+    assert!(array.resources.is_none());
+
+    let other = named("held");
+    assert_eq!(other.user_id, Uid(1002), "bob");
+    assert_eq!(other.min_memory, Some(Memory::PerCpu(50)));
+    assert_eq!(other.features.as_deref(), Some("fast"));
+
+    let mine = slurm.jobs_of(running.user_id).await.unwrap().records;
+    assert!(mine.iter().all(|job| job.user_id == running.user_id));
+    assert_eq!(mine.len(), jobs.len() - 1);
+    assert_eq!(
+        slurm.job(running.id).await.unwrap(),
+        std::slice::from_ref(running)
+    );
+    assert_eq!(slurm.job(JobId(999_999)).await.unwrap(), []);
 }

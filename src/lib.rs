@@ -25,6 +25,7 @@ mod conf;
 mod error;
 mod frame;
 mod hostlist;
+mod job;
 mod limit;
 mod listing;
 mod memory;
@@ -40,6 +41,10 @@ pub use auth::Auth;
 pub use client::{Client, Config};
 pub use error::{DecodeError, Error, ReturnCode};
 pub use hostlist::{Hostlist, HostlistError};
+pub use job::{
+    ExitCode, Job, JobBaseState, JobFlags, JobId, JobResources, JobShared, JobState, JobStateFlags,
+    MailFlags, MultiCore, StateReason,
+};
 pub use limit::Limit;
 pub use listing::Listing;
 pub use memory::Memory;
@@ -49,4 +54,4 @@ pub use partition::{
     JobDefault, Oversubscribe, Partition, PartitionFlags, PartitionState, PreemptMode,
 };
 pub use protocol::Protocol;
-pub use user::Uid;
+pub use user::{Gid, Uid};

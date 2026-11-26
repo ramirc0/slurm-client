@@ -8,11 +8,13 @@ use std::time::Duration;
 
 use crate::auth::Auth;
 use crate::error::{DecodeError, Error, ReturnCode};
+use crate::job::{Job, JobId};
 use crate::listing::Listing;
 use crate::message::MessageType;
 use crate::node::Node;
 use crate::partition::Partition;
 use crate::protocol::Protocol;
+use crate::user::Uid;
 use crate::{conf, frame, rpc};
 
 /// How long a rate-limited call waits before it asks again, as libslurm does.
@@ -197,6 +199,91 @@ impl Client {
         )
         .await
         .map(drop)
+    }
+
+    /// Every job the controller still knows, with the resources each holds.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers, it refuses, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// let jobs = slurm.jobs().await?.records;
+    /// let cpus: u32 = jobs.iter().filter_map(|job| job.resources.as_ref()).map(|held| held.cpu_count).sum();
+    /// println!("{} jobs hold {cpus} CPUs", jobs.len());
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn jobs(&self) -> Result<Listing<Job>, Error> {
+        let request = rpc::jobs::request(self.protocol);
+        self.job_listing(MessageType::REQUEST_JOB_INFO, &request)
+            .await
+    }
+
+    /// The jobs of one user.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers, it refuses, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// use slurm_client::Uid;
+    ///
+    /// for job in slurm.jobs_of(Uid(1000)).await?.records {
+    ///     println!("{} {:?}", job.id, job.state.base);
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn jobs_of(&self, user: Uid) -> Result<Listing<Job>, Error> {
+        let request = rpc::jobs::user_request(user, self.protocol);
+        self.job_listing(MessageType::REQUEST_JOB_USER_INFO, &request)
+            .await
+    }
+
+    /// The records of one job: one for a plain job, and one or more for a job array. A job the
+    /// controller no longer knows has none.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers, it refuses for another reason than an unknown job, or its
+    /// reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// use slurm_client::JobId;
+    ///
+    /// match slurm.job(JobId(4242)).await?.first() {
+    ///     Some(job) => println!("job 4242 runs on {}", job.nodes),
+    ///     None => println!("the controller no longer knows job 4242"),
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn job(&self, job: JobId) -> Result<Vec<Job>, Error> {
+        let request = rpc::jobs::single_request(job, self.protocol);
+        match self
+            .job_listing(MessageType::REQUEST_JOB_INFO_SINGLE, &request)
+            .await
+        {
+            Ok(listing) => Ok(listing.records),
+            Err(Error::Slurm(ReturnCode::ESLURM_INVALID_JOB_ID)) => Ok(Vec::new()),
+            Err(error) => Err(error),
+        }
+    }
+
+    async fn job_listing(&self, request: MessageType, body: &[u8]) -> Result<Listing<Job>, Error> {
+        let message = MessageType::RESPONSE_JOB_INFO;
+        let body = self.call(request, body, message).await?;
+        rpc::jobs::decode(&body, self.protocol).map_err(|source| Error::Decode { message, source })
     }
 
     /// Every node, with the resources its jobs hold.
@@ -508,6 +595,12 @@ mod tests {
     async fn record_fixtures() {
         let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
         let calls = [
+            (
+                "jobs",
+                MessageType::REQUEST_JOB_INFO,
+                rpc::jobs::request(slurm.protocol),
+                MessageType::RESPONSE_JOB_INFO,
+            ),
             (
                 "nodes",
                 MessageType::REQUEST_NODE_INFO,

@@ -35,5 +35,18 @@ slurmd
 until_ok scontrol ping
 until_ok sh -c "sinfo -h -o %T | grep -q idle"
 
+# Jobs for the tests to find: one running, a held array, and another user's held job.
+submit() {
+	local user=$1
+	shift
+	runuser -u "$user" -- sbatch --quiet --chdir=/tmp "$@"
+}
+submit alice --job-name=running --cpus-per-task=2 --mem=100 --time=20 \
+	--output=/tmp/running-%j.out --mail-type=END,FAIL --mail-user=alice --wrap 'sleep 3600'
+submit alice --job-name=array --hold --array=0-9%2 --partition=debug,long --nice=5 \
+	--comment='ten tasks' --wrap 'true'
+submit bob --job-name=held --hold --ntasks=2 --mem-per-cpu=50 --constraint=fast --wrap 'true'
+until_ok sh -c "squeue -h -n running -o %T | grep -q RUNNING"
+
 touch /run/cluster-ready
 exec sleep infinity
