@@ -25,6 +25,8 @@ mod auth;
 mod client;
 mod conf;
 mod configuration;
+#[cfg(any(test, fuzzing))]
+mod decoders;
 mod error;
 mod frame;
 mod gres;

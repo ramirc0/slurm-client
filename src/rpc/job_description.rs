@@ -393,9 +393,6 @@ mod tests {
         ];
         for (protocol, reply) in replies {
             assert_eq!(submitted(reply, protocol), Ok((JobId(9), None)));
-            for len in 0..reply.len() {
-                assert!(submitted(&reply[..len], protocol).is_err());
-            }
         }
     }
 

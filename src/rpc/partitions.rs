@@ -178,16 +178,4 @@ mod tests {
             decode(FIXTURE_25_11, Protocol::V25_11).unwrap()
         );
     }
-
-    #[test]
-    fn a_cut_reply_fails_without_panicking() {
-        for (fixture, protocol) in [
-            (FIXTURE, Protocol::V23_11),
-            (FIXTURE_25_11, Protocol::V25_11),
-        ] {
-            for len in 0..fixture.len() {
-                assert!(decode(&fixture[..len], protocol).is_err(), "{len}");
-            }
-        }
-    }
 }

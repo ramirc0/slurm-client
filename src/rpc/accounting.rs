@@ -663,18 +663,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_cut_reply_fails_without_panicking() {
-        for (fixture, protocol) in [
-            (FIXTURE, Protocol::V23_11),
-            (FIXTURE_25_11, Protocol::V25_11),
-        ] {
-            for len in 0..fixture.len() {
-                assert!(tres(&fixture[..len], protocol).is_err(), "{len}");
-            }
-        }
-    }
-
     const JOBS: &[u8] = include_bytes!("../../tests/fixtures/23.11/accounting-jobs.bin");
     const JOBS_25_11: &[u8] = include_bytes!("../../tests/fixtures/25.11/accounting-jobs.bin");
 
@@ -685,15 +673,6 @@ mod tests {
             "accounting_jobs_25_11",
             jobs(JOBS_25_11, Protocol::V25_11).unwrap()
         );
-    }
-
-    #[test]
-    fn a_cut_jobs_reply_fails_without_panicking() {
-        for (fixture, protocol) in [(JOBS, Protocol::V23_11), (JOBS_25_11, Protocol::V25_11)] {
-            for len in 0..fixture.len() {
-                assert!(jobs(&fixture[..len], protocol).is_err(), "{len}");
-            }
-        }
     }
 
     const ASSOCIATIONS: &[u8] =
@@ -708,19 +687,6 @@ mod tests {
             "accounting_associations_25_11",
             associations(ASSOCIATIONS_25_11, Protocol::V25_11).unwrap()
         );
-    }
-
-    #[test]
-    fn a_cut_associations_reply_fails_without_panicking() {
-        for (fixture, protocol) in [
-            (ASSOCIATIONS, Protocol::V23_11),
-            (ASSOCIATIONS_25_11, Protocol::V25_11),
-        ] {
-            for len in 0..fixture.len() {
-                let cut = associations(&fixture[..len], protocol);
-                assert!(cut.is_err(), "{len}");
-            }
-        }
     }
 
     #[test]
