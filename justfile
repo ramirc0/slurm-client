@@ -11,7 +11,7 @@ check:
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
     cargo test
 
-# Run the read-only tests against the cluster this host belongs to.
+# Run the comparisons against the cluster this host belongs to. One test submits a held job and cancels it.
 live-check:
     cargo test --test live -- --ignored
 

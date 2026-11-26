@@ -1,5 +1,6 @@
-//! Read-only checks against the cluster this host belongs to. Each test decodes a live reply and
-//! compares it, field by field, with what Slurm's own command prints as JSON.
+//! Checks against the cluster this host belongs to. Each test but one decodes a live reply and
+//! compares it, field by field, with what Slurm's own command prints as JSON. The other submits a
+//! held job, changes it and cancels it.
 //!
 //! Run with `cargo test --test live -- --ignored`.
 
@@ -8,9 +9,10 @@ use std::time::Duration;
 
 use serde_json::Value;
 use slurm_client::{
-    Association, AssociationFlags, Client, Config, ExitCode, Job, JobBaseState, JobId, JobQuery,
-    JobRecord, JobRecordFlags, Limit, Memory, NodeBaseState, NodeState, Oversubscribe, Partition,
-    PartitionFlags, PartitionState, Priority, Protocol, RawShares, Step, StepRecord, Tres, Uid,
+    Association, AssociationFlags, BatchJob, Client, Config, ExitCode, Job, JobBaseState, JobId,
+    JobQuery, JobRecord, JobRecordFlags, JobUpdate, Limit, Memory, NodeBaseState, NodeState,
+    Oversubscribe, Partition, PartitionFlags, PartitionState, Priority, Protocol, RawShares,
+    StateReason, Step, StepRecord, Tres, Uid,
 };
 
 /// A client that speaks the version of the cluster's own commands. Asking the controller which
@@ -1890,4 +1892,32 @@ fn assert_matches_sacctmgr(association: &Association, shown: &Value) {
             "{id} {what}"
         );
     }
+}
+
+#[tokio::test]
+#[ignore = "needs a live slurmctld"]
+async fn a_held_job_is_submitted_changed_and_cancelled() {
+    let slurm = slurm().await;
+    let job = BatchJob::new("#!/bin/sh\ntrue\n")
+        .name("slurm-client-live")
+        .output("/dev/null")
+        .time_limit(Limit::Finite(Duration::from_secs(60)))
+        .held();
+    let submitted = slurm.submit(&job).await.unwrap();
+
+    let held = &slurm.job(submitted).await.unwrap()[0];
+    assert_eq!(held.state.base, JobBaseState::Pending);
+    assert_eq!(held.state_reason, StateReason::WAIT_HELD_USER);
+    let shown = json("squeue", &["--json", "--jobs", &submitted.to_string()]);
+    assert_eq!(shown["jobs"][0]["name"], "slurm-client-live");
+    assert_eq!(shown["jobs"][0]["user_id"], held.user_id.0);
+
+    let renamed = JobUpdate::default().name("slurm-client-renamed");
+    slurm.update(submitted, &renamed).await.unwrap();
+    let changed = &slurm.job(submitted).await.unwrap()[0];
+    assert_eq!(changed.name.as_deref(), Some("slurm-client-renamed"));
+
+    slurm.cancel(submitted).await.unwrap();
+    let cancelled = &slurm.job(submitted).await.unwrap()[0];
+    assert_eq!(cancelled.state.base, JobBaseState::Cancelled);
 }

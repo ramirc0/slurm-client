@@ -88,7 +88,7 @@ Tests come in five sets.
 just check                # format, lint, docs, unit tests
 just cluster-check        # tests inside a private one-node cluster in Docker
 just cluster-control-check  # job control and submit, in a private cluster of its own
-just live-check           # read-only comparison against this host's cluster
+just live-check           # comparison against this host's cluster, and one held job
 just cluster-live-check   # the same comparison inside the private cluster
 just anchors-check        # the three cluster recipes, for Slurm 23.11 and 25.11
 ```
