@@ -611,7 +611,10 @@ fn assert_job_matches_squeue(job: &Job, shown: &Value) {
 #[ignore = "needs a live slurmctld"]
 async fn jobs_match_squeue() {
     let slurm = slurm().await;
-    let jobs = slurm.jobs().await.unwrap().records;
+    // The test of a held job renames its job while this one runs.
+    let renamed = |name: &String| name.starts_with("slurm-client-");
+    let mut jobs = slurm.jobs().await.unwrap().records;
+    jobs.retain(|job| !job.name.as_ref().is_some_and(renamed));
     let shown = json("squeue", &["--all", "--states=all", "--json"]);
     let shown = shown["jobs"].as_array().unwrap();
     let mut compared = 0;
@@ -620,11 +623,8 @@ async fn jobs_match_squeue() {
         let Some(shown) = shown.iter().find(|shown| shown["job_id"] == job.id.0) else {
             continue;
         };
-        // The test of a held job renames its job while this one runs.
-        let renamed = |name: &String| name.starts_with("slurm-client-");
         if shown["job_state"][0] != job_state_name(job.state.base)
             || number(&shown["start_time"]) != seconds(job.start_time)
-            || job.name.as_ref().is_some_and(renamed)
         {
             continue;
         }
