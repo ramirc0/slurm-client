@@ -4,7 +4,7 @@ A Rust client for the Slurm workload manager that speaks Slurm's own RPC protoco
 
 ## Description
 
-`slurm-client` talks to slurmctld the way `squeue`, `sinfo` and `scontrol` do, over Slurm's binary protocol. It links no Slurm library and runs no Slurm command. It frames its own messages and asks the local munged or SACK socket for the credential that signs each one.
+`slurm-client` talks to slurmctld the way `squeue`, `sinfo` and `scontrol` do, over Slurm's binary protocol. It talks to slurmdbd the way `sacct` and `sacctmgr` do. It links no Slurm library and runs no Slurm command. It frames its own messages and asks the local munged or SACK socket for the credential that signs each one.
 
 Each call returns typed records that hold every field Slurm sends. Unset values are `None`, and Slurm's "infinite" is `Limit::Unlimited`.
 
@@ -38,6 +38,22 @@ for partition in slurm.partitions().await?.records {
 }
 ```
 
+Accounting calls go to slurmdbd over one connection. The query says which jobs to read, because slurmdbd filters them itself.
+
+```rust
+use std::time::{Duration, SystemTime};
+
+use slurm_client::JobQuery;
+
+let mut accounting = slurm.accounting().await?;
+let kinds = accounting.tres().await?;
+let a_week_ago = SystemTime::now() - Duration::from_secs(7 * 24 * 3600);
+for job in accounting.jobs(&JobQuery::since(a_week_ago).account("zlab")).await? {
+    let held = job.tres_alloc.map(|held| held.named(&kinds));
+    println!("{} {:?} {:?} {held:?}", job.id, job.state.base, job.elapsed);
+}
+```
+
 Tests come in four sets.
 
 ```
@@ -52,6 +68,8 @@ just cluster-live-check   # the same comparison inside the private cluster
 ## Help
 
 `Error::Unreachable` with "unexpected end of file" means the controller closed the connection without a reply. It does that when it rejects the protocol version, the credential or the message hash. The controller's log says which.
+
+`Error::Unreachable` with "no reply within 10s" from slurmdbd means the query outlasted `Config::timeout`. A week of jobs with their steps on a busy cluster can take minutes. Narrow the query, call `JobQuery::without_steps`, or raise the timeout.
 
 ## Authors
 
