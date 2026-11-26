@@ -326,4 +326,68 @@ mod tests {
         let cut = accepted(&[5], MessageType::DBD_GOT_TRES).unwrap_err();
         assert!(matches!(cut, Error::Decode { .. }));
     }
+
+    /// A connection to a slurmdbd that answers each request after `delay`, with a count of the
+    /// requests it has read so far.
+    async fn slow_slurmdbd(delay: Duration, timeout: Duration) -> Accounting {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            for served in 1_u8.. {
+                if read(&mut stream).await.is_err() {
+                    return;
+                }
+                tokio::time::sleep(delay).await;
+                let answer = reply(MessageType::DBD_GOT_TRES, &[served]);
+                let len = u32::try_from(answer.len()).unwrap();
+                let _ = stream.write_all(&len.to_be_bytes()).await;
+                let _ = stream.write_all(&answer).await;
+            }
+        });
+        Accounting {
+            stream: TcpStream::connect(&address).await.unwrap(),
+            address,
+            cluster: None,
+            protocol: Protocol::V23_11,
+            timeout,
+        }
+    }
+
+    async fn ask(accounting: &mut Accounting) -> Result<Vec<u8>, Error> {
+        let (asked, got) = (MessageType::DBD_GET_TRES, MessageType::DBD_GOT_TRES);
+        accounting.call(asked, b"", got).await
+    }
+
+    #[tokio::test]
+    async fn a_reply_that_comes_after_its_call_gave_up_answers_no_later_call() {
+        let delay = Duration::from_millis(100);
+        let mut accounting = slow_slurmdbd(delay, Duration::from_millis(20)).await;
+        assert!(matches!(
+            ask(&mut accounting).await,
+            Err(Error::Unreachable(_))
+        ));
+        tokio::time::sleep(delay * 2).await;
+        accounting.timeout = Duration::from_secs(5);
+        let later = ask(&mut accounting).await;
+        assert!(matches!(later, Err(Error::Unreachable(_))), "{later:?}");
+    }
+
+    #[tokio::test]
+    async fn a_reply_to_a_dropped_call_answers_no_later_call() {
+        let delay = Duration::from_millis(100);
+        let mut accounting = slow_slurmdbd(delay, Duration::from_secs(5)).await;
+        let dropped = tokio::time::timeout(Duration::from_millis(20), ask(&mut accounting));
+        assert!(dropped.await.is_err());
+        tokio::time::sleep(delay * 2).await;
+        let later = ask(&mut accounting).await;
+        assert!(matches!(later, Err(Error::Unreachable(_))), "{later:?}");
+    }
+
+    #[tokio::test]
+    async fn calls_that_finish_share_the_connection() {
+        let mut accounting = slow_slurmdbd(Duration::ZERO, Duration::from_secs(5)).await;
+        assert_eq!(ask(&mut accounting).await.unwrap(), [1]);
+        assert_eq!(ask(&mut accounting).await.unwrap(), [2]);
+    }
 }

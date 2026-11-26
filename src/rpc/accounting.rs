@@ -776,6 +776,14 @@ mod tests {
     }
 
     #[test]
+    fn a_window_at_the_end_of_time_is_packed() {
+        let end = at(i64::MAX.cast_unsigned());
+        let query = JobQuery::since(end).until(end);
+        let packed = condition(&jobs_request(&query, None, at(5), Protocol::V23_11));
+        assert_eq!((packed.usage_start, packed.usage_end), (i64::MAX, i64::MAX));
+    }
+
+    #[test]
     fn a_query_packs_its_filters_and_a_window_that_ends_now() {
         let query = JobQuery::since(at(1_000))
             .account("lab")
