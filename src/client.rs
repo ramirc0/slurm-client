@@ -18,6 +18,7 @@ use crate::priority::JobPriority;
 use crate::protocol::Protocol;
 use crate::reservation::Reservation;
 use crate::share::Shares;
+use crate::statistics::Statistics;
 use crate::step::Step;
 use crate::user::Uid;
 use crate::{conf, frame, rpc};
@@ -419,6 +420,31 @@ impl Client {
             .map_err(|source| Error::Decode { message, source })
     }
 
+    /// The controller's counters about its threads, jobs, schedulers and served calls.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers, it refuses, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// let statistics = slurm.statistics().await?;
+    /// println!("{} jobs started since {:?}", statistics.jobs_started, statistics.since);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn statistics(&self) -> Result<Statistics, Error> {
+        let message = MessageType::RESPONSE_STATS_INFO;
+        let request = rpc::statistics::request(self.protocol);
+        let body = self
+            .call(MessageType::REQUEST_STATS_INFO, &request, message)
+            .await?;
+        rpc::statistics::decode(&body, self.protocol)
+            .map_err(|source| Error::Decode { message, source })
+    }
+
     /// Every reservation.
     ///
     /// # Errors
@@ -770,6 +796,12 @@ mod tests {
                 MessageType::REQUEST_SHARE_INFO,
                 rpc::shares::request(slurm.protocol),
                 MessageType::RESPONSE_SHARE_INFO,
+            ),
+            (
+                "statistics",
+                MessageType::REQUEST_STATS_INFO,
+                rpc::statistics::request(slurm.protocol),
+                MessageType::RESPONSE_STATS_INFO,
             ),
             (
                 "steps",

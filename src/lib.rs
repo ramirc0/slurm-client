@@ -40,6 +40,7 @@ mod protocol;
 mod reservation;
 mod rpc;
 mod share;
+mod statistics;
 mod step;
 mod tres;
 mod user;
@@ -66,6 +67,10 @@ pub use priority::{JobPriority, Priority, PriorityFactors, TresPriority};
 pub use protocol::Protocol;
 pub use reservation::{Reservation, ReservationFlags, ReservedCores};
 pub use share::{AssociationShares, RawShares, Shares, TresShares};
+pub use statistics::{
+    BackfillExits, BackfillStatistics, MessageStatistics, PendingRpcs, QueuedRpc, SchedulerExits,
+    SchedulerStatistics, Statistics, UserStatistics,
+};
 pub use step::{Step, StepId};
 pub use tres::{Tres, TresCount, TresError};
 pub use user::{Gid, Uid};

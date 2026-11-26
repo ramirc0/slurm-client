@@ -6,9 +6,9 @@
 use std::time::Duration;
 
 use slurm_client::{
-    Auth, Client, Config, Error, JobBaseState, JobId, Limit, MailFlags, Memory, NodeBaseState,
-    Oversubscribe, PartitionFlags, PartitionState, Priority, RawShares, ReservationFlags,
-    StateReason, StepId, Uid,
+    Auth, Client, Config, Error, JobBaseState, JobId, Limit, MailFlags, Memory, MessageType,
+    NodeBaseState, Oversubscribe, PartitionFlags, PartitionState, Priority, RawShares,
+    ReservationFlags, StateReason, Statistics, StepId, Uid,
 };
 
 async fn slurm() -> Client {
@@ -265,4 +265,30 @@ async fn shares_follow_the_account_tree() {
     assert_eq!(alice.tres[0].name, "cpu");
     assert_eq!(alice.tres[0].group_minutes, Some(Limit::Unlimited));
     assert_eq!(shares.associations[0].raw_shares, None);
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn statistics_count_the_jobs_and_this_call() {
+    let slurm = slurm().await;
+    let before = slurm.statistics().await.unwrap();
+    let after = slurm.statistics().await.unwrap();
+    assert!(before.jobs_submitted >= 5);
+    assert!(before.jobs_started >= 1);
+    assert!(before.scheduler.cycles >= 1);
+    assert!(before.since.is_some() && before.since <= before.taken);
+    let calls = |statistics: &Statistics| {
+        statistics
+            .rpcs_by_type
+            .iter()
+            .find(|rpc| rpc.message == MessageType::REQUEST_STATS_INFO)
+            .map_or(0, |rpc| rpc.count)
+    };
+    assert_eq!(calls(&after), calls(&before) + 1);
+    assert!(
+        after
+            .rpcs_by_user
+            .iter()
+            .any(|caller| caller.user == Uid(1001))
+    );
 }

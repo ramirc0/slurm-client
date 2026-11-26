@@ -1031,3 +1031,89 @@ async fn shares_match_sshare() {
         }
     }
 }
+
+#[tokio::test]
+#[ignore = "needs a live slurmctld"]
+async fn statistics_match_sdiag() {
+    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let statistics = slurm.statistics().await.unwrap();
+    let shown = json("sdiag", &["--json"]);
+    let shown = &shown["statistics"];
+    // A plain number, or the number of a `{set, infinite, number}` triple.
+    let count = |value: &Value| {
+        let value = if value.is_object() {
+            &value["number"]
+        } else {
+            value
+        };
+        value.as_u64().unwrap()
+    };
+    assert_eq!(seconds(statistics.since), shown["req_time_start"]["number"]);
+    assert_eq!(
+        statistics.gettimeofday_latency.as_micros(),
+        u128::from(count(&shown["gettimeofday_latency"]))
+    );
+    // sdiag ran a moment later, so each counter it shows is at least the one decoded.
+    let scheduler = &statistics.scheduler;
+    let backfill = &statistics.backfill;
+    for (counted, name) in [
+        (seconds(statistics.taken), "req_time"),
+        (u64::from(statistics.jobs_submitted), "jobs_submitted"),
+        (u64::from(statistics.jobs_started), "jobs_started"),
+        (u64::from(statistics.jobs_completed), "jobs_completed"),
+        (u64::from(statistics.jobs_canceled), "jobs_canceled"),
+        (u64::from(statistics.jobs_failed), "jobs_failed"),
+        (seconds(statistics.job_states_time), "job_states_ts"),
+        (u64::from(scheduler.cycles), "schedule_cycle_total"),
+        (
+            u64::try_from(scheduler.cycle_max.as_micros()).unwrap(),
+            "schedule_cycle_max",
+        ),
+        (u64::from(backfill.backfilled_jobs), "bf_backfilled_jobs"),
+        (u64::from(backfill.cycles), "bf_cycle_counter"),
+        (
+            u64::try_from(backfill.cycle_sum.as_micros()).unwrap(),
+            "bf_cycle_sum",
+        ),
+        (seconds(backfill.last_cycle), "bf_when_last_cycle"),
+        (u64::from(backfill.depth_sum), "bf_depth_sum"),
+    ] {
+        let later = count(&shown[name]);
+        assert!(counted <= later, "{name}: {counted} then {later}");
+        assert!(
+            counted + 1000 > later || counted * 2 > later,
+            "{name}: {counted} then {later}"
+        );
+    }
+    let exits = &shown["schedule_exit"];
+    assert!(u64::from(scheduler.exits.end_of_queue) <= count(&exits["end_job_queue"]));
+    assert!(u64::from(scheduler.exits.licenses) <= count(&exits["licenses"]));
+    let exits = &shown["bf_exit"];
+    assert!(u64::from(backfill.exits.end_of_queue) <= count(&exits["end_job_queue"]));
+    assert!(u64::from(backfill.exits.state_changed) <= count(&exits["state_changed"]));
+
+    let by_type = shown["rpcs_by_message_type"].as_array().unwrap();
+    for rpc in &statistics.rpcs_by_type {
+        let shown = by_type
+            .iter()
+            .find(|shown| shown["type_id"] == rpc.message.0)
+            .unwrap_or_else(|| panic!("sdiag shows no {}", rpc.message));
+        assert!(
+            u64::from(rpc.count) <= count(&shown["count"]),
+            "{}",
+            rpc.message
+        );
+    }
+    let by_user = shown["rpcs_by_user"].as_array().unwrap();
+    for caller in &statistics.rpcs_by_user {
+        let shown = by_user
+            .iter()
+            .find(|shown| shown["user_id"] == caller.user.0)
+            .unwrap_or_else(|| panic!("sdiag shows no user {}", caller.user));
+        assert!(
+            u64::from(caller.count) <= count(&shown["count"]),
+            "{}",
+            caller.user
+        );
+    }
+}

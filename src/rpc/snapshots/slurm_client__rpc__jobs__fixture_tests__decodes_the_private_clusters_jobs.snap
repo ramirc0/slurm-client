@@ -4,7 +4,7 @@ expression: "decode(FIXTURE, Protocol::V23_11).unwrap()"
 ---
 Listing {
     updated: SystemTime {
-        tv_sec: 1795677950,
+        tv_sec: 1795678151,
         tv_nsec: 0,
     },
     records: [
@@ -56,31 +56,31 @@ Listing {
             nice: 0,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795677944,
+                    tv_sec: 1795678146,
                     tv_nsec: 0,
                 },
             ),
             eligible_time: Some(
                 SystemTime {
-                    tv_sec: 1795677944,
+                    tv_sec: 1795678146,
                     tv_nsec: 0,
                 },
             ),
             accrue_time: Some(
                 SystemTime {
-                    tv_sec: 1795677944,
+                    tv_sec: 1795678146,
                     tv_nsec: 0,
                 },
             ),
             start_time: Some(
                 SystemTime {
-                    tv_sec: 1795677947,
+                    tv_sec: 1795678149,
                     tv_nsec: 0,
                 },
             ),
             end_time: Some(
                 SystemTime {
-                    tv_sec: 1795679147,
+                    tv_sec: 1795679349,
                     tv_nsec: 0,
                 },
             ),
@@ -89,7 +89,7 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795677947,
+                    tv_sec: 1795678149,
                     tv_nsec: 0,
                 },
             ),
@@ -356,7 +356,7 @@ Listing {
             nice: 5,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795677944,
+                    tv_sec: 1795678146,
                     tv_nsec: 0,
                 },
             ),
@@ -369,7 +369,7 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795677944,
+                    tv_sec: 1795678146,
                     tv_nsec: 0,
                 },
             ),
@@ -566,7 +566,7 @@ Listing {
             nice: 0,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795677944,
+                    tv_sec: 1795678146,
                     tv_nsec: 0,
                 },
             ),
@@ -579,7 +579,7 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795677944,
+                    tv_sec: 1795678146,
                     tv_nsec: 0,
                 },
             ),
@@ -763,7 +763,7 @@ Listing {
             },
             batch: true,
             state_reason: StateReason(
-                3,
+                0,
             ),
             power_flags: 0,
             reboot: false,
@@ -780,22 +780,17 @@ Listing {
             nice: 3,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795677948,
+                    tv_sec: 1795678149,
                     tv_nsec: 0,
                 },
             ),
             eligible_time: Some(
                 SystemTime {
-                    tv_sec: 1795677948,
+                    tv_sec: 1795678149,
                     tv_nsec: 0,
                 },
             ),
-            accrue_time: Some(
-                SystemTime {
-                    tv_sec: 1795677948,
-                    tv_nsec: 0,
-                },
-            ),
+            accrue_time: None,
             start_time: None,
             end_time: None,
             suspend_time: None,
@@ -803,7 +798,7 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795677950,
+                    tv_sec: 1795678149,
                     tv_nsec: 0,
                 },
             ),
@@ -979,7 +974,7 @@ Listing {
             },
             batch: true,
             state_reason: StateReason(
-                1,
+                0,
             ),
             power_flags: 0,
             reboot: false,
@@ -996,22 +991,17 @@ Listing {
             nice: 0,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795677948,
+                    tv_sec: 1795678149,
                     tv_nsec: 0,
                 },
             ),
             eligible_time: Some(
                 SystemTime {
-                    tv_sec: 1795677948,
+                    tv_sec: 1795678149,
                     tv_nsec: 0,
                 },
             ),
-            accrue_time: Some(
-                SystemTime {
-                    tv_sec: 1795677948,
-                    tv_nsec: 0,
-                },
-            ),
+            accrue_time: None,
             start_time: None,
             end_time: None,
             suspend_time: None,
@@ -1019,7 +1009,7 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795677950,
+                    tv_sec: 1795678149,
                     tv_nsec: 0,
                 },
             ),
