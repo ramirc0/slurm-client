@@ -161,9 +161,66 @@ mod tests {
 
     #[test]
     fn huge_and_malformed_hostlists_fail() {
-        for bad in ["z[0-70000]", "z[1-2", "z[1-2]x", "z[a-b]", "z[9-1]"] {
+        let bad = [
+            "z[0-70000]",
+            "z[1-2",
+            "z[a-b]",
+            "z[9-1]",
+            "z[1x]",
+            "z[1-3a]",
+            "a[1,,2]",
+            "a[1--2]",
+            "a[1][",
+            "a[1-2]b[x]c[3]",
+        ];
+        for bad in bad {
             assert!(Hostlist::from(bad).expand().is_err(), "{bad}");
         }
         assert_eq!(names("z[0-65535]").len(), 65_536);
+    }
+
+    /// Each answer is what `scontrol show hostnames` prints.
+    #[test]
+    fn hosts_expand_as_scontrol_expands_them() {
+        let shown = [
+            ("a[1]b", "a1b"),
+            ("a[1-2,5]x,c", "a1x a2x a5x c"),
+            ("a[1-2]b[3-4]", "a1b3 a1b4 a2b3 a2b4"),
+            (
+                "a[1-2]b[3-4]c[5-6]",
+                "a1b3c5 a1b3c6 a2b3c5 a2b3c6 a1b4c5 a1b4c6 a2b4c5 a2b4c6",
+            ),
+            ("x[1-2][3-4]", "x13 x14 x23 x24"),
+            ("a,,b", "a b"),
+            (",a,", "a"),
+            ("a b\tc\nd", "a b c d"),
+            ("z[+1-3]", "z01 z02 z03"),
+            ("z[01-3]", "z01 z02 z03"),
+            ("z[1-010]", "z1 z2 z3 z4 z5 z6 z7 z8 z9 z10"),
+            ("z[ 1-2]", "z01 z02"),
+            ("z[1a-3]", "z01 z02 z03"),
+            ("z[1-]", "z1"),
+            ("a[1, 2]", "a1 a02"),
+            ("a[1],[2]", "a1 2"),
+            ("a[1,1]", "a1 a1"),
+            ("[1-2]", "1 2"),
+            ("a[[1-2]]", "a[1] a[2]"),
+            ("a[1]]", "a1]"),
+            ("]a[1]", "]a1"),
+            ("a1-3", "a1-3"),
+        ];
+        for (hostlist, hosts) in shown {
+            let hosts: Vec<&str> = hosts.split(' ').collect();
+            assert_eq!(names(hostlist), hosts, "{hostlist}");
+        }
+    }
+
+    #[test]
+    fn a_list_of_too_many_or_too_long_names_fails() {
+        let ranges = vec!["0-65535"; 17].join(",");
+        assert!(Hostlist::from(format!("a[{ranges}]")).expand().is_err());
+        assert!(Hostlist::from("a[0-999][0-999][0-9]").expand().is_err());
+        let padded = format!("a[{}1-2]", "0".repeat(300));
+        assert!(Hostlist::from(padded).expand().is_err());
     }
 }
