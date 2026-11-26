@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `recipes`, a module of seven worked programs with walkthroughs. Each is also an example, run with `cargo run --example <name>`.
+
 ## [0.2.0] - 2026-11-26
 
 ### Added

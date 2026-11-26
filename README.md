@@ -79,7 +79,7 @@ let job = BatchJob::new("#!/bin/sh\nsrun ./align reads.fq\n")
 let submitted = slurm.submit(&job).await?;
 ```
 
-Tests come in eight sets.
+Tests come in ten sets.
 
 ```
 just check                # format, lint, docs, unit tests and properties
@@ -89,6 +89,7 @@ just live-check           # comparison against this host's cluster, and one held
 just cluster-live-check   # the same comparison inside the private cluster
 just cluster-requests-check  # each pair of job settings against what sbatch and scontrol send
 just cluster-population-check  # the comparison, over a job for each sbatch option
+just cluster-recipes-check  # every recipe under examples/, in a filled private cluster
 just anchors-check        # the six cluster recipes, for Slurm 23.11 and 25.11
 just fuzz                 # every decoder under cargo-fuzz, seeded by the fixtures
 ```
@@ -100,6 +101,8 @@ The cluster recipes take a Slurm tag, such as `just cluster-check slurm-25-11-9-
 `just fixtures` records reply bodies from the private cluster into `tests/fixtures/23.11`. `just fixtures slurm-25-11-9-1 25.11` records the other version's. It also records, under `requests/`, what `scontrol`, `scancel` and `sbatch` send for each job call, and the encoders are tested against those bytes.
 
 ## Help
+
+The API reference for each release is on [docs.rs](https://docs.rs/slurm-client). The reference for `main` is at <https://ramirc0.github.io/slurm-client/>. Its [recipes](https://ramirc0.github.io/slurm-client/slurm_client/recipes/) walk through whole programs, which are under `examples/`.
 
 `Error::Unreachable` with "unexpected end of file" means the controller closed the connection without a reply. It does that when it rejects the protocol version, the credential or the message hash. The controller's log says which.
 

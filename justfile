@@ -62,6 +62,9 @@ cluster-live-check tag="slurm-23-11-4-1": (with-cluster tag "cargo test --test l
 # Fill a fresh private cluster with a job for each sbatch option, then run the comparisons with Slurm's own commands.
 cluster-population-check tag="slurm-23-11-4-1": (with-cluster tag "docker exec -i $CLUSTER bash < tests/cluster/populate.sh && cargo test --test live -- --ignored")
 
+# Run every recipe under examples/ inside a fresh private cluster, filled with a job for each sbatch option.
+cluster-recipes-check tag="slurm-23-11-4-1": (with-cluster tag "tests/cluster/recipes.sh")
+
 # Run the private-cluster tests and comparisons for every anchor version.
 anchors-check:
     just cluster-check slurm-23-11-4-1
@@ -69,11 +72,13 @@ anchors-check:
     just cluster-live-check slurm-23-11-4-1
     just cluster-requests-check slurm-23-11-4-1
     just cluster-population-check slurm-23-11-4-1
+    just cluster-recipes-check slurm-23-11-4-1
     just cluster-check slurm-25-11-9-1
     just cluster-control-check slurm-25-11-9-1
     just cluster-live-check slurm-25-11-9-1
     just cluster-requests-check slurm-25-11-9-1
     just cluster-population-check slurm-25-11-9-1
+    just cluster-recipes-check slurm-25-11-9-1
 
 # Record reply bodies from a fresh private cluster into tests/fixtures/<release>.
 fixtures tag="slurm-23-11-4-1" release="23.11": (with-cluster tag "just copy-fixtures " + release)
