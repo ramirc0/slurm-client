@@ -5,13 +5,13 @@ expression: "decode(FIXTURE, Protocol::V23_11).unwrap()"
 Statistics {
     taken: Some(
         SystemTime {
-            tv_sec: 1795678671,
+            tv_sec: 1795679367,
             tv_nsec: 0,
         },
     ),
     since: Some(
         SystemTime {
-            tv_sec: 1795678666,
+            tv_sec: 1795679356,
             tv_nsec: 0,
         },
     ),
@@ -20,29 +20,29 @@ Statistics {
     agents: 0,
     agent_threads: 0,
     dbd_agent_queue_size: 0,
-    gettimeofday_latency: 23µs,
-    jobs_submitted: 14,
-    jobs_started: 1,
-    jobs_completed: 0,
-    jobs_canceled: 0,
+    gettimeofday_latency: 18µs,
+    jobs_submitted: 16,
+    jobs_started: 2,
+    jobs_completed: 1,
+    jobs_canceled: 1,
     jobs_failed: 0,
     jobs_pending: 12,
     jobs_running: 0,
     job_states_time: Some(
         SystemTime {
-            tv_sec: 1795678666,
+            tv_sec: 1795679356,
             tv_nsec: 0,
         },
     ),
     scheduler: SchedulerStatistics {
-        cycle_max: 368µs,
-        cycle_last: 368µs,
-        cycle_sum: 368µs,
-        cycles: 1,
-        depth_sum: 1,
-        queue_length: 1,
+        cycle_max: 337µs,
+        cycle_last: 91µs,
+        cycle_sum: 708µs,
+        cycles: 3,
+        depth_sum: 6,
+        queue_length: 2,
         exits: SchedulerExits {
-            end_of_queue: 1,
+            end_of_queue: 3,
             default_queue_depth: 0,
             max_job_start: 0,
             licenses: 0,
@@ -83,119 +83,140 @@ Statistics {
                 1008,
             ),
             count: 2,
-            time: 177µs,
+            time: 157µs,
         },
         MessageStatistics {
             message: MessageType(
                 1002,
             ),
             count: 1,
-            time: 123µs,
+            time: 161µs,
         },
         MessageStatistics {
             message: MessageType(
                 2009,
             ),
-            count: 16,
-            time: 516µs,
+            count: 17,
+            time: 553µs,
         },
         MessageStatistics {
             message: MessageType(
                 2007,
             ),
             count: 2,
-            time: 126µs,
+            time: 182µs,
         },
         MessageStatistics {
             message: MessageType(
                 4003,
             ),
-            count: 5,
-            time: 1.353ms,
+            count: 7,
+            time: 1.755ms,
         },
         MessageStatistics {
             message: MessageType(
                 2003,
             ),
-            count: 16,
-            time: 927µs,
+            count: 18,
+            time: 757µs,
         },
         MessageStatistics {
             message: MessageType(
                 4027,
             ),
-            count: 1,
-            time: 75µs,
+            count: 2,
+            time: 187µs,
         },
         MessageStatistics {
             message: MessageType(
                 5001,
             ),
-            count: 1,
-            time: 274µs,
+            count: 2,
+            time: 584µs,
         },
         MessageStatistics {
             message: MessageType(
                 2049,
             ),
-            count: 1,
-            time: 23µs,
+            count: 2,
+            time: 48µs,
         },
         MessageStatistics {
             message: MessageType(
                 2005,
             ),
             count: 1,
-            time: 24µs,
+            time: 45µs,
         },
         MessageStatistics {
             message: MessageType(
                 3001,
             ),
             count: 1,
-            time: 41µs,
+            time: 51µs,
         },
         MessageStatistics {
             message: MessageType(
                 3006,
             ),
             count: 1,
-            time: 75µs,
+            time: 90µs,
+        },
+        MessageStatistics {
+            message: MessageType(
+                5016,
+            ),
+            count: 1,
+            time: 95µs,
+        },
+        MessageStatistics {
+            message: MessageType(
+                5018,
+            ),
+            count: 1,
+            time: 162µs,
+        },
+        MessageStatistics {
+            message: MessageType(
+                5032,
+            ),
+            count: 1,
+            time: 134µs,
         },
         MessageStatistics {
             message: MessageType(
                 2001,
             ),
             count: 1,
-            time: 92µs,
+            time: 115µs,
         },
         MessageStatistics {
             message: MessageType(
                 1021,
             ),
             count: 1,
-            time: 18µs,
+            time: 24µs,
         },
         MessageStatistics {
             message: MessageType(
                 2026,
             ),
             count: 1,
-            time: 33µs,
+            time: 34µs,
         },
         MessageStatistics {
             message: MessageType(
                 2024,
             ),
             count: 1,
-            time: 15µs,
+            time: 84µs,
         },
         MessageStatistics {
             message: MessageType(
                 2022,
             ),
             count: 1,
-            time: 27µs,
+            time: 54µs,
         },
     ],
     rpcs_by_user: [
@@ -203,22 +224,22 @@ Statistics {
             user: Uid(
                 0,
             ),
-            count: 37,
-            time: 1.817ms,
+            count: 42,
+            time: 2.191ms,
         },
         UserStatistics {
             user: Uid(
                 1001,
             ),
-            count: 15,
-            time: 1.929ms,
+            count: 21,
+            time: 2.901ms,
         },
         UserStatistics {
             user: Uid(
                 1002,
             ),
             count: 1,
-            time: 173µs,
+            time: 180µs,
         },
     ],
     pending_rpcs: [],

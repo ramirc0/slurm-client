@@ -38,6 +38,17 @@ pub(crate) fn decode(body: &[u8], protocol: Protocol) -> Result<Listing<Step>, D
     })
 }
 
+/// Which step a wire step ID names. Slurm keeps its last numbers for the special steps.
+pub(super) fn step_id_of(step_id: u32) -> StepId {
+    match step_id {
+        0xffff_fffd => StepId::Pending,
+        0xffff_fffc => StepId::Extern,
+        0xffff_fffb => StepId::Batch,
+        0xffff_fffa => StepId::Interactive,
+        number => StepId::Number(number),
+    }
+}
+
 /// `_unpack_job_step_info_members`.
 fn step(u: &mut Unpack, _protocol: Protocol) -> Result<Step, DecodeError> {
     let array_job_id = u.u32()?;
@@ -81,13 +92,7 @@ fn step(u: &mut Unpack, _protocol: Protocol) -> Result<Step, DecodeError> {
 
     Ok(Step {
         job_id: JobId(job_id),
-        id: match step_id {
-            0xffff_fffd => StepId::Pending,
-            0xffff_fffc => StepId::Extern,
-            0xffff_fffb => StepId::Batch,
-            0xffff_fffa => StepId::Interactive,
-            number => StepId::Number(number),
-        },
+        id: step_id_of(step_id),
         het_component: step_het_comp,
         array_job_id: nonzero(array_job_id).map(JobId),
         array_task_id,

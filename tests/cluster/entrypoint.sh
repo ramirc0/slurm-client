@@ -60,5 +60,15 @@ scontrol create reservation ReservationName=maint StartTime=2030-01-01T00:00:00 
 	Users=alice,bob Nodes=cluster Flags=MAINT,IGNORE_JOBS,PURGE_COMP=00:10:00 Licenses=matlab:2 \
 	Comment='power work' >/dev/null
 
+# Two ended jobs for slurmdbd to hold: one that ran a step, and one cancelled while it waited. Root
+# submits the first for alice, because only an administrator's priority starts it ahead of the
+# waiting jobs.
+sbatch --quiet --chdir=/tmp --uid=alice --job-name=finished --priority=1000000 --mem=50 \
+	--wrap 'srun --job-name=quick true'
+until_ok sh -c "sacct -n -X --name=finished -o State | grep -q COMPLETED"
+submit alice --job-name=doomed --ntasks=4 --wrap 'true'
+runuser -u alice -- scancel --name=doomed
+until_ok sh -c "sacct -n -X --name=doomed -o State | grep -q CANCELLED"
+
 touch /run/cluster-ready
 exec sleep infinity

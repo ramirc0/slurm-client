@@ -862,12 +862,26 @@ mod tests {
         }
 
         let mut accounting = slurm.accounting().await.unwrap();
-        let calls = [(
-            "accounting-tres",
-            MessageType::DBD_GET_TRES,
-            rpc::accounting::tres_request(slurm.protocol),
-            MessageType::DBD_GOT_TRES,
-        )];
+        let every_job = crate::accounting::JobQuery::since(std::time::SystemTime::UNIX_EPOCH);
+        let calls = [
+            (
+                "accounting-tres",
+                MessageType::DBD_GET_TRES,
+                rpc::accounting::tres_request(slurm.protocol),
+                MessageType::DBD_GOT_TRES,
+            ),
+            (
+                "accounting-jobs",
+                MessageType::DBD_GET_JOBS_COND,
+                rpc::accounting::jobs_request(
+                    &every_job,
+                    slurm.config.cluster.as_deref(),
+                    std::time::SystemTime::now(),
+                    slurm.protocol,
+                ),
+                MessageType::DBD_GOT_JOBS,
+            ),
+        ];
         for (name, message, request, expected) in calls {
             let body = accounting.call(message, &request, expected).await.unwrap();
             std::fs::write(format!("fixtures/{name}.bin"), body).unwrap();

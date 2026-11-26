@@ -72,7 +72,7 @@ pub(crate) fn decode(body: &[u8], protocol: Protocol) -> Result<Listing<Job>, De
     })
 }
 
-fn seconds(seconds: u32) -> Duration {
+pub(super) fn seconds(seconds: u32) -> Duration {
     Duration::from_secs(u64::from(seconds))
 }
 
@@ -106,7 +106,7 @@ pub(super) fn state(job_state: u32) -> JobState {
 }
 
 /// A wait status, as `WIFSIGNALED`, `WTERMSIG` and `WEXITSTATUS` read it.
-fn exit_code(status: u32) -> ExitCode {
+pub(super) fn exit_code(status: u32) -> ExitCode {
     match (status & 0x7f) as u8 {
         0 => ExitCode::Exited(((status >> 8) & 0xff) as u8),
         signal => ExitCode::Signaled(signal),
@@ -115,7 +115,7 @@ fn exit_code(status: u32) -> ExitCode {
 
 /// The task numbers set in the hex mask the controller sends for an array's pending tasks, as
 /// ranges. Anything but a mask means no tasks.
-fn array_tasks(array_task_str: Option<&str>) -> Vec<RangeInclusive<u32>> {
+pub(super) fn array_tasks(array_task_str: Option<&str>) -> Vec<RangeInclusive<u32>> {
     let digits = array_task_str
         .and_then(|mask| mask.strip_prefix("0x"))
         .unwrap_or_default();

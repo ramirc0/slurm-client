@@ -8,8 +8,9 @@ use std::time::Duration;
 
 use serde_json::Value;
 use slurm_client::{
-    Client, Config, ExitCode, Job, JobBaseState, JobId, Limit, Memory, NodeBaseState, NodeState,
-    Oversubscribe, Partition, PartitionFlags, PartitionState, Priority, RawShares, Step, Uid,
+    Client, Config, ExitCode, Job, JobBaseState, JobId, JobQuery, JobRecord, JobRecordFlags, Limit,
+    Memory, NodeBaseState, NodeState, Oversubscribe, Partition, PartitionFlags, PartitionState,
+    Priority, RawShares, Step, StepRecord, Tres, Uid,
 };
 
 /// The JSON a Slurm command prints.
@@ -1333,4 +1334,328 @@ async fn accounting_tres_match_sacctmgr() {
         assert!(found, "{line} is not among {resources:?}");
     }
     assert!(resources.len() >= shown.lines().count());
+}
+
+/// An exit code as sacct's return code and signal number.
+fn exit_pair(code: ExitCode) -> (u64, u64) {
+    match code {
+        ExitCode::Exited(status) => (u64::from(status), 0),
+        ExitCode::Signaled(signal) => (0, u64::from(signal)),
+    }
+}
+
+fn shown_exit_pair(shown: &Value) -> (u64, u64) {
+    (
+        number(&shown["return_code"]),
+        number(&shown["signal"]["id"]),
+    )
+}
+
+/// A CPU time as sacct's seconds and microseconds.
+fn cpu_time(time: Duration) -> (u64, u64) {
+    (time.as_secs(), u64::from(time.subsec_micros()))
+}
+
+/// sacct sums the microseconds of a job's steps without carrying them into the seconds.
+fn shown_cpu_time(shown: &Value) -> (u64, u64) {
+    let microseconds = shown["microseconds"].as_u64().unwrap();
+    (
+        shown["seconds"].as_u64().unwrap() + microseconds / 1_000_000,
+        microseconds % 1_000_000,
+    )
+}
+
+/// A TRES list by resource number, as the `(id, count)` pairs sacct lists.
+fn tres_pairs(tres: Option<&Tres>) -> Vec<(u64, u64)> {
+    let Some(tres) = tres else {
+        return Vec::new();
+    };
+    tres.counts()
+        .unwrap()
+        .into_iter()
+        .map(|entry| (entry.resource.parse().unwrap(), entry.count))
+        .collect()
+}
+
+/// sacct prints a count that was not measured as -2, and [`Tres::counts`] leaves it out.
+fn shown_tres_pairs(shown: &Value) -> Vec<(u64, u64)> {
+    shown
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry["count"] != -2)
+        .map(|entry| {
+            (
+                entry["id"].as_u64().unwrap(),
+                entry["count"].as_u64().unwrap(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+#[ignore = "needs a live slurmdbd"]
+async fn accounting_jobs_match_sacct() {
+    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    // sacct shows the caller's own jobs.
+    let shown = json("sacct", &["--json", "--starttime", "now-2days"]);
+    let shown: Vec<&Value> = shown["jobs"].as_array().unwrap().iter().take(20).collect();
+    assert!(!shown.is_empty(), "sacct shows no job of the last two days");
+    let ids = shown
+        .iter()
+        .map(|job| JobId(u32::try_from(job["job_id"].as_u64().unwrap()).unwrap()));
+    let jobs = slurm
+        .accounting()
+        .await
+        .unwrap()
+        .jobs(&JobQuery::by_id(ids))
+        .await
+        .unwrap();
+    let mut compared = 0;
+    for shown in &shown {
+        // The two readings are moments apart, so only a job that has ended is sure to agree.
+        let found = jobs.iter().find(|job| {
+            shown["job_id"] == job.id.0
+                && shown["time"]["submission"] == seconds(job.submit_time)
+                && shown["time"]["end"] == seconds(job.end_time)
+                && job.end_time.is_some()
+        });
+        let Some(job) = found else {
+            continue;
+        };
+        assert_job_matches_sacct(job, shown);
+        compared += 1;
+    }
+    let ended = shown.iter().filter(|job| job["time"]["end"] != 0).count();
+    assert!(
+        compared > 0 && compared == ended,
+        "compared {compared} of {ended}"
+    );
+}
+
+fn assert_job_matches_sacct(job: &JobRecord, shown: &Value) {
+    let id = job.id;
+    assert_eq!(text(job.account.as_ref()), shown["account"], "{id}");
+    let comment = &shown["comment"];
+    assert_eq!(text(job.comment.as_ref()), comment["job"], "{id}");
+    assert_eq!(
+        text(job.admin_comment.as_ref()),
+        comment["administrator"],
+        "{id}"
+    );
+    assert_eq!(text(job.system_comment.as_ref()), comment["system"], "{id}");
+    assert_eq!(job.allocated_nodes, shown["allocation_nodes"], "{id}");
+    let array = &shown["array"];
+    assert_eq!(
+        job.array_job_id.map_or(0, |job| job.0),
+        array["job_id"],
+        "{id}"
+    );
+    assert_eq!(
+        job.array_task_id.map(|task| Limit::Finite(u64::from(task))),
+        limit(&array["task_id"]),
+        "{id}"
+    );
+    assert_eq!(
+        job.array_max_tasks.unwrap_or(0),
+        array["limits"]["max"]["running"]["tasks"],
+        "{id}"
+    );
+    assert_eq!(text(job.block_id.as_ref()), shown["block"], "{id}");
+    assert_eq!(text(job.cluster.as_ref()), shown["cluster"], "{id}");
+    assert_eq!(text(job.constraints.as_ref()), shown["constraints"], "{id}");
+    assert_eq!(text(job.container.as_ref()), shown["container"], "{id}");
+    assert_eq!(
+        exit_pair(job.exit_code),
+        shown_exit_pair(&shown["exit_code"]),
+        "{id}"
+    );
+    assert_eq!(
+        exit_pair(job.derived_exit_code),
+        shown_exit_pair(&shown["derived_exit_code"]),
+        "{id}"
+    );
+    let time = &shown["time"];
+    assert_eq!(job.elapsed.as_secs(), time["elapsed"], "{id}");
+    assert_eq!(seconds(job.eligible_time), time["eligible"], "{id}");
+    assert_eq!(seconds(job.start_time), time["start"], "{id}");
+    assert_eq!(job.suspended.as_secs(), time["suspended"], "{id}");
+    assert_eq!(minutes(job.time_limit), limit(&time["limit"]), "{id}");
+    assert_eq!(
+        cpu_time(job.user_cpu),
+        shown_cpu_time(&time["user"]),
+        "{id} user"
+    );
+    assert_eq!(
+        cpu_time(job.system_cpu),
+        shown_cpu_time(&time["system"]),
+        "{id} system"
+    );
+    assert_eq!(
+        cpu_time(job.total_cpu),
+        shown_cpu_time(&time["total"]),
+        "{id} total"
+    );
+    assert_eq!(text(job.extra.as_ref()), shown["extra"], "{id}");
+    assert_eq!(text(job.failed_node.as_ref()), shown["failed_node"], "{id}");
+    let flag_names = [
+        (JobRecordFlags::NOT_SET, "NOT_SET"),
+        (JobRecordFlags::STARTED_ON_SUBMIT, "STARTED_ON_SUBMIT"),
+        (
+            JobRecordFlags::STARTED_BY_MAIN_SCHEDULER,
+            "STARTED_ON_SCHEDULE",
+        ),
+        (JobRecordFlags::STARTED_BY_BACKFILL, "STARTED_ON_BACKFILL"),
+        (JobRecordFlags::START_RECEIVED, "START_RECEIVED"),
+    ];
+    let flags: Vec<&str> = flag_names
+        .iter()
+        .filter(|(flag, _)| job.flags.contains(*flag))
+        .map(|&(_, name)| name)
+        .collect();
+    assert_eq!(flags.join(","), csv_of(&shown["flags"]), "{id}");
+    assert_eq!(
+        job.het_job_id.map_or(0, |job| job.0),
+        shown["het"]["job_id"],
+        "{id}"
+    );
+    assert_eq!(
+        job.het_job_offset
+            .map(|offset| Limit::Finite(u64::from(offset))),
+        limit(&shown["het"]["job_offset"]),
+        "{id}"
+    );
+    assert_eq!(text(job.name.as_ref()), shown["name"], "{id}");
+    assert_eq!(text(job.licenses.as_ref()), shown["licenses"], "{id}");
+    assert_eq!(text(job.mcs_label.as_ref()), shown["mcs"]["label"], "{id}");
+    assert_eq!(job.nodes.as_str(), shown["nodes"], "{id}");
+    assert_eq!(text(job.partition.as_ref()), shown["partition"], "{id}");
+    assert_eq!(u64::from(job.priority), number(&shown["priority"]), "{id}");
+    let required = &shown["required"];
+    assert_eq!(job.required_cpus, required["CPUs"], "{id}");
+    let (per_cpu, per_node) = match job.required_memory {
+        Some(Memory::PerCpu(megabytes)) => (megabytes, 0),
+        Some(Memory::PerNode(megabytes)) => (0, megabytes),
+        None => (0, 0),
+    };
+    assert_eq!(per_cpu, number(&required["memory_per_cpu"]), "{id}");
+    assert_eq!(per_node, number(&required["memory_per_node"]), "{id}");
+    assert_eq!(
+        job.cancelled_by.is_some(),
+        shown["kill_request_user"] != "",
+        "{id}"
+    );
+    assert_eq!(job.reservation_id, shown["reservation"]["id"], "{id}");
+    assert_eq!(
+        text(job.reservation.as_ref()),
+        shown["reservation"]["name"],
+        "{id}"
+    );
+    assert_eq!(text(job.script.as_ref()), shown["script"], "{id}");
+    assert_eq!(
+        job_state_name(job.state.base),
+        shown["state"]["current"][0],
+        "{id}"
+    );
+    assert_eq!(text(job.submit_line.as_ref()), shown["submit_line"], "{id}");
+    // sacct looks the name up itself when slurmdbd has no association for the user.
+    if let Some(user) = &job.user_name {
+        assert_eq!(user.as_str(), shown["user"], "{id}");
+    }
+    assert_eq!(text(job.wckey.as_ref()), shown["wckey"]["wckey"], "{id}");
+    assert_eq!(
+        text(job.work_dir.as_ref()),
+        shown["working_directory"],
+        "{id}"
+    );
+    assert_eq!(
+        tres_pairs(job.tres_alloc.as_ref()),
+        shown_tres_pairs(&shown["tres"]["allocated"]),
+        "{id}"
+    );
+    assert_eq!(
+        tres_pairs(job.tres_req.as_ref()),
+        shown_tres_pairs(&shown["tres"]["requested"]),
+        "{id}"
+    );
+    let shown_steps = shown["steps"].as_array().unwrap();
+    assert_eq!(job.steps.len(), shown_steps.len(), "{id}");
+    for (step, shown) in job.steps.iter().zip(shown_steps) {
+        assert_step_matches_sacct(step, shown);
+    }
+}
+
+fn assert_step_matches_sacct(step: &StepRecord, shown: &Value) {
+    let id = format!("{}.{}", step.job_id, step.id);
+    assert_eq!(id.as_str(), shown["step"]["id"]);
+    assert_eq!(text(step.name.as_ref()), shown["step"]["name"], "{id}");
+    assert_eq!(job_state_name(step.state.base), shown["state"][0], "{id}");
+    assert_eq!(
+        exit_pair(step.exit_code),
+        shown_exit_pair(&shown["exit_code"]),
+        "{id}"
+    );
+    let time = &shown["time"];
+    assert_eq!(step.elapsed.as_secs(), time["elapsed"], "{id}");
+    assert_eq!(seconds(step.start_time), number(&time["start"]), "{id}");
+    assert_eq!(seconds(step.end_time), number(&time["end"]), "{id}");
+    assert_eq!(step.suspended.as_secs(), time["suspended"], "{id}");
+    assert_eq!(
+        cpu_time(step.user_cpu),
+        shown_cpu_time(&time["user"]),
+        "{id} user"
+    );
+    assert_eq!(
+        cpu_time(step.system_cpu),
+        shown_cpu_time(&time["system"]),
+        "{id} system"
+    );
+    assert_eq!(
+        cpu_time(step.total_cpu),
+        shown_cpu_time(&time["total"]),
+        "{id} total"
+    );
+    assert_eq!(step.node_count, shown["nodes"]["count"], "{id}");
+    assert_eq!(step.nodes.as_str(), shown["nodes"]["range"], "{id}");
+    assert_eq!(step.tasks, shown["tasks"]["count"], "{id}");
+    let frequency = &shown["CPU"]["requested_frequency"];
+    assert_eq!(
+        u64::from(step.cpu_frequency_min.unwrap_or(0)),
+        number(&frequency["min"]),
+        "{id}"
+    );
+    assert_eq!(
+        u64::from(step.cpu_frequency_max.unwrap_or(0)),
+        number(&frequency["max"]),
+        "{id}"
+    );
+    assert_eq!(
+        step.cancelled_by.is_some(),
+        shown["kill_request_user"] != "",
+        "{id}"
+    );
+    assert_eq!(
+        step.usage.consumed_energy.unwrap_or(0),
+        number(&shown["statistics"]["energy"]["consumed"]),
+        "{id}"
+    );
+    assert_eq!(
+        tres_pairs(step.tres_alloc.as_ref()),
+        shown_tres_pairs(&shown["tres"]["allocated"]),
+        "{id}"
+    );
+    let requested = &shown["tres"]["requested"];
+    let read = &step.usage.tres_in;
+    for (ours, key) in [
+        (&read.average, "average"),
+        (&read.max, "max"),
+        (&read.min, "min"),
+        (&read.total, "total"),
+    ] {
+        assert_eq!(
+            tres_pairs(ours.as_ref()),
+            shown_tres_pairs(&requested[key]),
+            "{id} {key}"
+        );
+    }
 }

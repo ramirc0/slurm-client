@@ -4,7 +4,7 @@ expression: "decode(FIXTURE, Protocol::V23_11).unwrap()"
 ---
 Listing {
     updated: SystemTime {
-        tv_sec: 1795678671,
+        tv_sec: 1795679367,
         tv_nsec: 0,
     },
     records: [
@@ -43,22 +43,22 @@ Listing {
             specialized_cpus: None,
             effective_cpus: 4,
             cpu_load: Some(
-                17.12,
+                13.5,
             ),
             free_memory: Some(
-                612215,
+                612445,
             ),
             weight: 1,
             reason_uid: None,
             boot_time: Some(
                 SystemTime {
-                    tv_sec: 1792116429,
+                    tv_sec: 1792116430,
                     tv_nsec: 0,
                 },
             ),
             last_busy: Some(
                 SystemTime {
-                    tv_sec: 1795678666,
+                    tv_sec: 1795679356,
                     tv_nsec: 0,
                 },
             ),
@@ -66,7 +66,7 @@ Listing {
             resume_after: None,
             slurmd_start_time: Some(
                 SystemTime {
-                    tv_sec: 1795678665,
+                    tv_sec: 1795679355,
                     tv_nsec: 0,
                 },
             ),

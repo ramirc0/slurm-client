@@ -1,12 +1,13 @@
 //! slurmdbd's persistent connection: one handshake, then requests and replies without headers.
 
 use std::io;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
 use super::{Client, credential};
+use crate::accounting::{JobQuery, JobRecord};
 use crate::error::{DecodeError, Error, ReturnCode};
 use crate::frame::{self, MAX_LEN};
 use crate::message::MessageType;
@@ -34,6 +35,7 @@ use crate::tres::TresKind;
 pub struct Accounting {
     stream: TcpStream,
     address: String,
+    cluster: Option<String>,
     protocol: Protocol,
     timeout: Duration,
 }
@@ -93,6 +95,7 @@ impl Client {
             let accounting = Accounting {
                 stream,
                 address: address.clone(),
+                cluster: self.config.cluster.clone(),
                 protocol: self.protocol,
                 timeout: self.config.timeout,
             };
@@ -190,17 +193,71 @@ impl Accounting {
     /// # }
     /// ```
     pub async fn tres(&mut self) -> Result<Vec<TresKind>, Error> {
-        let message = MessageType::DBD_GOT_TRES;
         let request = rpc::accounting::tres_request(self.protocol);
-        let body = self
-            .call(MessageType::DBD_GET_TRES, &request, message)
-            .await?;
-        let (resources, code) = rpc::accounting::tres(&body, self.protocol)
-            .map_err(|source| Error::Decode { message, source })?;
+        self.list(
+            MessageType::DBD_GET_TRES,
+            &request,
+            MessageType::DBD_GOT_TRES,
+            rpc::accounting::tres,
+        )
+        .await
+    }
+
+    /// The jobs `query` selects on this cluster, with their steps, as sacct reads them.
+    ///
+    /// # Errors
+    ///
+    /// Fails when slurmdbd does not answer, it refuses, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// use std::time::{Duration, SystemTime};
+    ///
+    /// use slurm_client::JobQuery;
+    ///
+    /// let a_week_ago = SystemTime::now() - Duration::from_secs(7 * 24 * 3600);
+    /// let mut accounting = slurm.accounting().await?;
+    /// for job in accounting.jobs(&JobQuery::since(a_week_ago).account("zlab")).await? {
+    ///     println!("{} {:?} used {:?} of CPU", job.id, job.state.base, job.total_cpu);
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn jobs(&mut self, query: &JobQuery) -> Result<Vec<JobRecord>, Error> {
+        let request = rpc::accounting::jobs_request(
+            query,
+            self.cluster.as_deref(),
+            SystemTime::now(),
+            self.protocol,
+        );
+        self.list(
+            MessageType::DBD_GET_JOBS_COND,
+            &request,
+            MessageType::DBD_GOT_JOBS,
+            rpc::accounting::jobs,
+        )
+        .await
+    }
+
+    /// Sends one request whose reply is a list of records and a return code.
+    async fn list<T>(
+        &mut self,
+        message: MessageType,
+        request: &[u8],
+        expected: MessageType,
+        decode: fn(&[u8], Protocol) -> rpc::accounting::Listed<T>,
+    ) -> Result<Vec<T>, Error> {
+        let body = self.call(message, request, expected).await?;
+        let (records, code) = decode(&body, self.protocol).map_err(|source| Error::Decode {
+            message: expected,
+            source,
+        })?;
         if code != ReturnCode(0) {
             return Err(Error::Slurm(code));
         }
-        Ok(resources)
+        Ok(records)
     }
 }
 

@@ -19,6 +19,7 @@
 //! # }
 //! ```
 
+mod accounting;
 mod auth;
 mod client;
 mod conf;
@@ -46,6 +47,7 @@ mod step;
 mod tres;
 mod user;
 
+pub use accounting::{JobQuery, JobRecord, JobRecordFlags, StepRecord, StepUsage, TresUsage};
 pub use auth::Auth;
 pub use client::{Accounting, Client, Config};
 pub use configuration::{Configuration, PluginSettings};

@@ -3,12 +3,12 @@
 //!
 //! Run with `just cluster-check`.
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use slurm_client::{
-    Auth, Client, Config, Error, JobBaseState, JobId, Limit, MailFlags, Memory, MessageType,
-    NodeBaseState, Oversubscribe, PartitionFlags, PartitionState, Priority, RawShares,
-    ReservationFlags, StateReason, Statistics, StepId, Uid,
+    Auth, Client, Config, Error, ExitCode, JobBaseState, JobId, JobQuery, JobRecordFlags, Limit,
+    MailFlags, Memory, MessageType, NodeBaseState, Oversubscribe, PartitionFlags, PartitionState,
+    Priority, RawShares, ReservationFlags, StateReason, Statistics, StepId, Uid,
 };
 
 async fn slurm() -> Client {
@@ -344,4 +344,84 @@ async fn a_client_without_slurmdbd_addresses_has_no_accounting() {
     config.accounting.clear();
     let slurm = Client::connect(config).await.unwrap();
     assert!(matches!(slurm.accounting().await, Err(Error::NoAccounting)));
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn slurmdbd_holds_the_jobs_and_their_steps() {
+    let slurm = slurm().await;
+    let mut accounting = slurm.accounting().await.unwrap();
+    let ever = JobQuery::since(SystemTime::UNIX_EPOCH);
+    let jobs = accounting.jobs(&ever).await.unwrap();
+    // The held jobs never became eligible, so no window holds them.
+    let names: Vec<&str> = jobs.iter().filter_map(|job| job.name.as_deref()).collect();
+    assert_eq!(
+        names,
+        ["running", "waiting", "pinned", "finished", "doomed"]
+    );
+
+    let finished = &jobs[3];
+    assert_eq!(finished.state.base, JobBaseState::Completed);
+    assert_eq!(finished.exit_code, ExitCode::Exited(0));
+    assert_eq!(finished.user_id, Uid(1001), "alice");
+    assert_eq!(finished.account.as_deref(), Some("lab"));
+    assert_eq!(finished.cluster.as_deref(), Some("test"));
+    assert_eq!(finished.nodes.expand().unwrap(), ["cluster"]);
+    assert_eq!(finished.required_memory, Some(Memory::PerNode(50)));
+    assert!(finished.flags.contains(JobRecordFlags::START_RECEIVED));
+    assert!(finished.start_time.is_some() && finished.start_time <= finished.end_time);
+    assert_eq!(finished.cancelled_by, None);
+    let held = finished.tres_alloc.as_ref().unwrap();
+    assert_eq!(held.count_of("1").unwrap(), Some(1), "CPUs");
+    assert_eq!(held.count_of("2").unwrap(), Some(50), "memory");
+    let [batch, quick] = finished.steps.as_slice() else {
+        panic!("expected two steps, got {:?}", finished.steps);
+    };
+    assert_eq!(
+        (batch.id, batch.name.as_deref()),
+        (StepId::Batch, Some("batch"))
+    );
+    assert_eq!(
+        (quick.id, quick.name.as_deref()),
+        (StepId::Number(0), Some("quick"))
+    );
+    assert_eq!(quick.job_id, finished.id);
+    assert_eq!(quick.state.base, JobBaseState::Completed);
+    assert_eq!(quick.exit_code, ExitCode::Exited(0));
+    assert_eq!((quick.node_count, quick.tasks), (1, 1));
+    assert_eq!(
+        quick.submit_line.as_deref(),
+        Some("srun --job-name=quick true")
+    );
+
+    let doomed = &jobs[4];
+    assert_eq!(doomed.state.base, JobBaseState::Cancelled);
+    assert_eq!(doomed.cancelled_by, Some(Uid(1001)), "alice");
+    assert!(doomed.steps.is_empty() && doomed.tres_alloc.is_none());
+    assert_eq!(jobs[0].steps.len(), 2, "the running job");
+    assert_eq!(jobs[0].end_time, None);
+
+    let bare = JobQuery::by_id([finished.id]).without_steps();
+    let [alone] = accounting.jobs(&bare).await.unwrap().try_into().unwrap();
+    assert_eq!((alone.id, alone.steps.len()), (finished.id, 0));
+
+    // A query by number reaches a job that no window holds.
+    let bobs = accounting.jobs(&JobQuery::by_id([JobId(3)])).await.unwrap();
+    assert_eq!(bobs[0].name.as_deref(), Some("held"));
+    assert_eq!(bobs[0].user_id, Uid(1002), "bob");
+    let of_bob = accounting
+        .jobs(&ever.clone().user(Uid(1002)))
+        .await
+        .unwrap();
+    assert_eq!(of_bob, []);
+    let elsewhere = ever.clone().account("lab").partition("long");
+    assert_eq!(accounting.jobs(&elsewhere).await.unwrap(), []);
+    let in_debug = ever.clone().account("lab").partition("debug");
+    assert_eq!(accounting.jobs(&in_debug).await.unwrap().len(), 5);
+
+    // The end of a window is exclusive.
+    let before = ever.until(finished.eligible_time.unwrap());
+    let earlier = accounting.jobs(&before).await.unwrap();
+    assert!(earlier.iter().any(|job| job.id == jobs[0].id));
+    assert!(earlier.iter().all(|job| job.id != finished.id));
 }
