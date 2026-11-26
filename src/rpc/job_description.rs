@@ -464,4 +464,191 @@ mod tests {
             assert_eq!(first_difference(&ours, submit), None, "{protocol:?}");
         }
     }
+
+    /// The bytes of a description, or `None` for one that is refused.
+    fn sent(job: &JobDescription, protocol: Protocol) -> Option<Vec<u8>> {
+        Some(encode(job, protocol))
+    }
+
+    /// Each setting with a run of values that covers the ends of its range, where Slurm keeps
+    /// `NO_VAL` and `INFINITE` for itself.
+    fn settings_at_their_bounds() -> Vec<(&'static str, Vec<JobDescription>)> {
+        fn each<T>(
+            values: impl IntoIterator<Item = T>,
+            set: impl Fn(T) -> JobDescription,
+        ) -> Vec<JobDescription> {
+            values.into_iter().map(set).collect()
+        }
+        let counts = [0, 1, 2, NO_VAL - 1, NO_VAL, u32::MAX];
+        let amounts = [
+            1,
+            (1 << 63) - 3,
+            (1 << 63) - 2,
+            (1 << 63) - 1,
+            1 << 63,
+            u64::MAX,
+        ];
+        let default = JobDescription::default;
+        let epoch = SystemTime::UNIX_EPOCH;
+        vec![
+            (
+                "nice",
+                each(
+                    [
+                        i32::MIN,
+                        i32::MIN + 2,
+                        i32::MIN + 3,
+                        -1,
+                        0,
+                        1,
+                        i32::MAX - 2,
+                        i32::MAX - 1,
+                        i32::MAX,
+                    ],
+                    |nice| JobDescription {
+                        nice: Some(nice),
+                        ..default()
+                    },
+                ),
+            ),
+            (
+                "priority",
+                each(counts, |priority| JobDescription {
+                    priority: Some(Limit::Finite(priority)),
+                    ..default()
+                }),
+            ),
+            (
+                "tasks",
+                each(counts, |tasks| JobDescription {
+                    num_tasks: Some(tasks),
+                    ..default()
+                }),
+            ),
+            (
+                "nodes",
+                each(counts, |nodes| JobDescription {
+                    min_nodes: Some(nodes),
+                    max_nodes: Some(nodes),
+                    ..default()
+                }),
+            ),
+            (
+                "cpus",
+                each([0, 1, 0xfffd, 0xfffe, 0xffff], |cpus| JobDescription {
+                    cpus_per_task: Some(cpus),
+                    ..default()
+                }),
+            ),
+            (
+                "time limit",
+                each(counts, |minutes| JobDescription {
+                    time_limit: Some(Limit::Finite(Duration::from_secs(u64::from(minutes) * 60))),
+                    ..default()
+                }),
+            ),
+            (
+                "memory",
+                each(
+                    amounts
+                        .map(Memory::PerNode)
+                        .into_iter()
+                        .chain(amounts.map(Memory::PerCpu)),
+                    |memory| JobDescription {
+                        pn_min_memory: Some(memory),
+                        ..default()
+                    },
+                ),
+            ),
+            (
+                "begin",
+                each([0, 1, 2], |seconds| JobDescription {
+                    begin_time: Some(epoch + Duration::from_secs(seconds)),
+                    ..default()
+                }),
+            ),
+        ]
+    }
+
+    #[test]
+    fn a_set_value_is_sent_as_itself_or_refused() {
+        for protocol in Protocol::NEWEST_FIRST {
+            for script in [None, Some("#!/bin/sh\n".to_owned())] {
+                let unset = JobDescription {
+                    script: script.clone(),
+                    ..JobDescription::default()
+                };
+                let unset = sent(&unset, protocol).unwrap();
+                for (setting, values) in settings_at_their_bounds() {
+                    let mut seen = vec![unset.clone()];
+                    for job in values {
+                        let job = JobDescription {
+                            script: script.clone(),
+                            ..job
+                        };
+                        if let Some(bytes) = sent(&job, protocol) {
+                            assert!(!seen.contains(&bytes), "{setting} in {job:?}");
+                            seen.push(bytes);
+                        }
+                    }
+                    assert!(seen.len() > 2, "every {setting} is refused");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn text_with_a_nul_is_refused() {
+        let cut = || Some("a\0b".to_owned());
+        let default = JobDescription::default;
+        let jobs = [
+            JobDescription {
+                name: cut(),
+                ..default()
+            },
+            JobDescription {
+                partition: cut(),
+                ..default()
+            },
+            JobDescription {
+                account: cut(),
+                ..default()
+            },
+            JobDescription {
+                comment: cut(),
+                ..default()
+            },
+            JobDescription {
+                qos: cut(),
+                ..default()
+            },
+            JobDescription {
+                script: cut(),
+                ..default()
+            },
+            JobDescription {
+                std_err: cut(),
+                ..default()
+            },
+            JobDescription {
+                std_out: cut(),
+                ..default()
+            },
+            JobDescription {
+                work_dir: cut(),
+                ..default()
+            },
+            JobDescription {
+                environment: cut().into_iter().collect(),
+                ..default()
+            },
+            JobDescription {
+                argv: cut().into_iter().collect(),
+                ..default()
+            },
+        ];
+        for job in jobs {
+            assert_eq!(sent(&job, Protocol::V25_11), None, "{job:?}");
+        }
+    }
 }
