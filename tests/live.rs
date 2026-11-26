@@ -9,7 +9,7 @@ use std::time::Duration;
 use serde_json::Value;
 use slurm_client::{
     Client, Config, ExitCode, Job, JobBaseState, JobId, Limit, Memory, NodeBaseState, NodeState,
-    Oversubscribe, Partition, PartitionFlags, PartitionState, Step, Uid,
+    Oversubscribe, Partition, PartitionFlags, PartitionState, Priority, Step, Uid,
 };
 
 /// The JSON a Slurm command prints.
@@ -860,5 +860,60 @@ fn assert_step_matches_scontrol(step: &Step, shown: &Value, id: &str) {
         text(step.submit_line.as_ref()),
         shown["submit_line"],
         "{id}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs a live slurmctld"]
+async fn priorities_match_sprio() {
+    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let priorities = slurm.priorities().await.unwrap();
+    let format = "%i|%r|%A|%B|%F|%J|%P|%Q|%N|%S";
+    let output = Command::new("sprio")
+        .args(["--noheader", "--format", format])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "sprio failed");
+    let shown = String::from_utf8(output.stdout).unwrap();
+    let shown: Vec<Vec<&str>> = shown
+        .lines()
+        .map(|line| line.split('|').map(str::trim).collect())
+        .collect();
+    let mut compared = 0;
+    for job in &priorities {
+        let id = job.job_id.to_string();
+        let partition = text(job.partition.as_ref());
+        // The two snapshots are moments apart, so a job may be in one only.
+        let Some(shown) = shown
+            .iter()
+            .find(|shown| shown[0] == id && shown[1] == partition)
+        else {
+            continue;
+        };
+        compared += 1;
+        let Priority::Weighed(factors) = &job.priority else {
+            continue;
+        };
+        // The age factor grows between the two snapshots, so it is not compared.
+        for (factor, column) in [
+            (factors.association, 3),
+            (factors.fair_share, 4),
+            (factors.job_size, 5),
+            (factors.partition, 6),
+            (factors.qos, 7),
+        ] {
+            assert_eq!(
+                format!("{factor:.0}"),
+                shown[column],
+                "{id} column {column}"
+            );
+        }
+        assert_eq!(factors.nice.to_string(), shown[8], "{id}");
+        assert_eq!(factors.site.to_string(), shown[9], "{id}");
+    }
+    assert!(
+        compared * 10 >= priorities.len() * 9,
+        "compared {compared} of {}",
+        priorities.len()
     );
 }

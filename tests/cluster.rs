@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use slurm_client::{
     Auth, Client, Config, Error, JobBaseState, JobId, Limit, MailFlags, Memory, NodeBaseState,
-    Oversubscribe, PartitionFlags, PartitionState, ReservationFlags, StateReason, StepId, Uid,
+    Oversubscribe, PartitionFlags, PartitionState, Priority, ReservationFlags, StateReason, StepId,
+    Uid,
 };
 
 async fn slurm() -> Client {
@@ -215,4 +216,25 @@ async fn the_running_job_has_a_batch_step_and_an_srun_step() {
         nap.tres_per_task.as_ref().unwrap().count_of("cpu").unwrap(),
         Some(2)
     );
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn waiting_jobs_have_weighed_and_pinned_priorities() {
+    let priorities = slurm().await.priorities().await.unwrap();
+    let [waiting, pinned] = priorities.as_slice() else {
+        panic!("expected two priorities, got {priorities:?}");
+    };
+    assert_eq!(waiting.user_id, Uid(1001), "alice");
+    assert_eq!(waiting.account.as_deref(), Some("lab"));
+    assert_eq!(waiting.partition.as_deref(), Some("debug"));
+    let Priority::Weighed(factors) = &waiting.priority else {
+        panic!("expected factors, got {waiting:?}");
+    };
+    assert_eq!(factors.nice, 3);
+    assert!(factors.fair_share > 0.0 && factors.fair_share <= 10_000.0);
+    assert!(factors.job_size > 0.0 && factors.job_size <= 100.0);
+    let cpu = &factors.tres[0];
+    assert_eq!((cpu.name.as_str(), cpu.weight), ("cpu", 50.0));
+    assert_eq!(pinned.priority, Priority::Fixed(77.0));
 }

@@ -14,6 +14,7 @@ use crate::listing::Listing;
 use crate::message::MessageType;
 use crate::node::Node;
 use crate::partition::Partition;
+use crate::priority::JobPriority;
 use crate::protocol::Protocol;
 use crate::reservation::Reservation;
 use crate::step::Step;
@@ -365,6 +366,32 @@ impl Client {
         rpc::steps::decode(&body, self.protocol).map_err(|source| Error::Decode { message, source })
     }
 
+    /// The priority of every pending job that is not held, with the factors behind it.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no controller answers, it refuses, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// for job in slurm.priorities().await? {
+    ///     println!("{} in {:?}: {:?}", job.job_id, job.partition, job.priority);
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn priorities(&self) -> Result<Vec<JobPriority>, Error> {
+        let message = MessageType::RESPONSE_PRIORITY_FACTORS;
+        let request = rpc::priorities::request(self.protocol);
+        let body = self
+            .call(MessageType::REQUEST_PRIORITY_FACTORS, &request, message)
+            .await?;
+        rpc::priorities::decode(&body, self.protocol)
+            .map_err(|source| Error::Decode { message, source })
+    }
+
     /// Every reservation.
     ///
     /// # Errors
@@ -698,6 +725,12 @@ mod tests {
                 MessageType::REQUEST_PARTITION_INFO,
                 rpc::partitions::request(slurm.protocol),
                 MessageType::RESPONSE_PARTITION_INFO,
+            ),
+            (
+                "priorities",
+                MessageType::REQUEST_PRIORITY_FACTORS,
+                rpc::priorities::request(slurm.protocol),
+                MessageType::RESPONSE_PRIORITY_FACTORS,
             ),
             (
                 "reservations",

@@ -35,6 +35,7 @@ mod message;
 mod node;
 mod pack;
 mod partition;
+mod priority;
 mod protocol;
 mod reservation;
 mod rpc;
@@ -60,6 +61,7 @@ pub use node::{Energy, ExternalSensors, Node, NodeBaseState, NodeState, NodeStat
 pub use partition::{
     JobDefault, Oversubscribe, Partition, PartitionFlags, PartitionState, PreemptMode,
 };
+pub use priority::{JobPriority, Priority, PriorityFactors, TresPriority};
 pub use protocol::Protocol;
 pub use reservation::{Reservation, ReservationFlags, ReservedCores};
 pub use step::{Step, StepId};

@@ -227,6 +227,12 @@ impl<'a> Unpack<'a> {
         (0..count).map(|_| self.u64()).collect()
     }
 
+    /// A counted array of doubles.
+    pub(crate) fn double_array(&mut self) -> Result<Vec<f64>, DecodeError> {
+        let count = self.count(8)?;
+        (0..count).map(|_| self.double()).collect()
+    }
+
     /// A counted array of strings. A null string reads as empty.
     pub(crate) fn str_array(&mut self) -> Result<Vec<String>, DecodeError> {
         let count = self.count(4)?;

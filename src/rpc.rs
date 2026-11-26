@@ -6,6 +6,7 @@ pub(crate) mod jobs;
 pub(crate) mod licenses;
 pub(crate) mod nodes;
 pub(crate) mod partitions;
+pub(crate) mod priorities;
 pub(crate) mod reservations;
 pub(crate) mod steps;
 

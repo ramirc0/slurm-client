@@ -4,7 +4,7 @@ expression: "decode(FIXTURE, Protocol::V23_11).unwrap()"
 ---
 Listing {
     updated: SystemTime {
-        tv_sec: 1795677619,
+        tv_sec: 1795677856,
         tv_nsec: 0,
     },
     records: [
@@ -56,31 +56,31 @@ Listing {
             nice: 0,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795677614,
+                    tv_sec: 1795677853,
                     tv_nsec: 0,
                 },
             ),
             eligible_time: Some(
                 SystemTime {
-                    tv_sec: 1795677614,
+                    tv_sec: 1795677853,
                     tv_nsec: 0,
                 },
             ),
             accrue_time: Some(
                 SystemTime {
-                    tv_sec: 1795677614,
+                    tv_sec: 1795677853,
                     tv_nsec: 0,
                 },
             ),
             start_time: Some(
                 SystemTime {
-                    tv_sec: 1795677617,
+                    tv_sec: 1795677856,
                     tv_nsec: 0,
                 },
             ),
             end_time: Some(
                 SystemTime {
-                    tv_sec: 1795678817,
+                    tv_sec: 1795679056,
                     tv_nsec: 0,
                 },
             ),
@@ -89,12 +89,12 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795677617,
+                    tv_sec: 1795677856,
                     tv_nsec: 0,
                 },
             ),
             preempt_time: None,
-            priority: 1,
+            priority: 10103,
             billable_tres: Some(
                 2.0,
             ),
@@ -356,7 +356,7 @@ Listing {
             nice: 5,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795677614,
+                    tv_sec: 1795677853,
                     tv_nsec: 0,
                 },
             ),
@@ -369,7 +369,7 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795677614,
+                    tv_sec: 1795677853,
                     tv_nsec: 0,
                 },
             ),
@@ -566,7 +566,7 @@ Listing {
             nice: 0,
             submit_time: Some(
                 SystemTime {
-                    tv_sec: 1795677614,
+                    tv_sec: 1795677853,
                     tv_nsec: 0,
                 },
             ),
@@ -579,7 +579,7 @@ Listing {
             resize_time: None,
             last_sched_eval: Some(
                 SystemTime {
-                    tv_sec: 1795677614,
+                    tv_sec: 1795677853,
                     tv_nsec: 0,
                 },
             ),
@@ -729,6 +729,428 @@ Listing {
             ),
             mail_user: Some(
                 "bob",
+            ),
+            selinux_context: None,
+        },
+        Job {
+            id: JobId(
+                4,
+            ),
+            array_job_id: None,
+            array_task_id: None,
+            array_tasks: [],
+            array_max_tasks: None,
+            association_id: 4,
+            container: None,
+            container_id: None,
+            delay_boot: 0ns,
+            failed_node: None,
+            user_id: Uid(
+                1001,
+            ),
+            group_id: Gid(
+                1001,
+            ),
+            het_job_id: None,
+            het_job_id_set: None,
+            het_job_offset: 0,
+            profile: 0,
+            state: JobState {
+                base: Pending,
+                flags: JobStateFlags(
+                    0x0,
+                ),
+            },
+            batch: true,
+            state_reason: StateReason(
+                0,
+            ),
+            power_flags: 0,
+            reboot: false,
+            restart_count: 0,
+            show_flags: 3,
+            deadline: None,
+            alloc_sid: 1,
+            time_limit: Some(
+                Finite(
+                    1800s,
+                ),
+            ),
+            time_min: None,
+            nice: 3,
+            submit_time: Some(
+                SystemTime {
+                    tv_sec: 1795677856,
+                    tv_nsec: 0,
+                },
+            ),
+            eligible_time: Some(
+                SystemTime {
+                    tv_sec: 1795677856,
+                    tv_nsec: 0,
+                },
+            ),
+            accrue_time: None,
+            start_time: None,
+            end_time: None,
+            suspend_time: None,
+            pre_suspend_time: 0ns,
+            resize_time: None,
+            last_sched_eval: Some(
+                SystemTime {
+                    tv_sec: 1795677856,
+                    tv_nsec: 0,
+                },
+            ),
+            preempt_time: None,
+            priority: 10151,
+            billable_tres: None,
+            cluster: Some(
+                "test",
+            ),
+            nodes: Hostlist(
+                "",
+            ),
+            scheduled_nodes: Hostlist(
+                "",
+            ),
+            partition: Some(
+                "debug",
+            ),
+            account: Some(
+                "lab",
+            ),
+            admin_comment: None,
+            site_factor: 0,
+            network: None,
+            comment: None,
+            extra: None,
+            batch_features: None,
+            batch_host: None,
+            burst_buffer: None,
+            burst_buffer_state: None,
+            system_comment: None,
+            qos: Some(
+                "normal",
+            ),
+            preemptable_time: None,
+            licenses: None,
+            state_description: None,
+            reservation: None,
+            mcs_label: None,
+            exit_code: Exited(
+                0,
+            ),
+            derived_exit_code: Exited(
+                0,
+            ),
+            gres_total: None,
+            resources: None,
+            gres_detail: [],
+            name: Some(
+                "waiting",
+            ),
+            user_name: None,
+            wckey: None,
+            required_switches: 0,
+            wait_for_switches: 0ns,
+            alloc_node: Some(
+                "cluster",
+            ),
+            node_indices: [],
+            features: None,
+            prefer: None,
+            cluster_features: None,
+            work_dir: Some(
+                "/tmp",
+            ),
+            dependency: None,
+            command: None,
+            cpus: 4,
+            max_cpus: None,
+            node_count: 1,
+            max_nodes: None,
+            job_sizes: [],
+            requeue: true,
+            tasks_per_node: None,
+            tasks_per_tres: None,
+            tasks: Some(
+                4,
+            ),
+            shared: None,
+            cpu_frequency_min: None,
+            cpu_frequency_max: None,
+            cpu_frequency_governor: None,
+            cron: None,
+            contiguous: false,
+            core_spec: None,
+            cpus_per_task: Some(
+                1,
+            ),
+            min_cpus_per_node: 1,
+            min_memory: None,
+            min_tmp_disk_per_node: 0,
+            required_nodes: None,
+            required_node_indices: [],
+            excluded_nodes: None,
+            excluded_node_indices: [],
+            std_err: None,
+            std_in: Some(
+                "/dev/null",
+            ),
+            std_out: None,
+            multi_core: Some(
+                MultiCore {
+                    boards_per_node: None,
+                    sockets_per_board: None,
+                    sockets_per_node: None,
+                    cores_per_socket: None,
+                    threads_per_core: None,
+                    tasks_per_board: None,
+                    tasks_per_socket: None,
+                    tasks_per_core: None,
+                    plane_size: None,
+                },
+            ),
+            flags: JobFlags(
+                NTASKS_SET | USE_DEFAULT_ACCOUNT | USE_DEFAULT_PARTITION | USE_DEFAULT_QOS | USE_DEFAULT_WCKEY | PARTITION_ASSIGNED,
+            ),
+            tres_alloc: None,
+            tres_req: Some(
+                Tres(
+                    "cpu=4,mem=4000M,node=1,billing=4",
+                ),
+            ),
+            start_protocol_version: 10240,
+            fed_origin: None,
+            fed_siblings_active: 0,
+            fed_siblings_active_names: None,
+            fed_siblings_viable: 0,
+            fed_siblings_viable_names: None,
+            cpus_per_tres: None,
+            mem_per_tres: None,
+            tres_bind: None,
+            tres_freq: None,
+            tres_per_job: None,
+            tres_per_node: None,
+            tres_per_socket: None,
+            tres_per_task: None,
+            mail_type: MailFlags(
+                0x0,
+            ),
+            mail_user: Some(
+                "alice",
+            ),
+            selinux_context: None,
+        },
+        Job {
+            id: JobId(
+                5,
+            ),
+            array_job_id: None,
+            array_task_id: None,
+            array_tasks: [],
+            array_max_tasks: None,
+            association_id: 4,
+            container: None,
+            container_id: None,
+            delay_boot: 0ns,
+            failed_node: None,
+            user_id: Uid(
+                1001,
+            ),
+            group_id: Gid(
+                1001,
+            ),
+            het_job_id: None,
+            het_job_id_set: None,
+            het_job_offset: 0,
+            profile: 0,
+            state: JobState {
+                base: Pending,
+                flags: JobStateFlags(
+                    0x0,
+                ),
+            },
+            batch: true,
+            state_reason: StateReason(
+                0,
+            ),
+            power_flags: 0,
+            reboot: false,
+            restart_count: 0,
+            show_flags: 3,
+            deadline: None,
+            alloc_sid: 1,
+            time_limit: Some(
+                Finite(
+                    1800s,
+                ),
+            ),
+            time_min: None,
+            nice: 0,
+            submit_time: Some(
+                SystemTime {
+                    tv_sec: 1795677856,
+                    tv_nsec: 0,
+                },
+            ),
+            eligible_time: Some(
+                SystemTime {
+                    tv_sec: 1795677856,
+                    tv_nsec: 0,
+                },
+            ),
+            accrue_time: None,
+            start_time: None,
+            end_time: None,
+            suspend_time: None,
+            pre_suspend_time: 0ns,
+            resize_time: None,
+            last_sched_eval: Some(
+                SystemTime {
+                    tv_sec: 1795677856,
+                    tv_nsec: 0,
+                },
+            ),
+            preempt_time: None,
+            priority: 77,
+            billable_tres: None,
+            cluster: Some(
+                "test",
+            ),
+            nodes: Hostlist(
+                "",
+            ),
+            scheduled_nodes: Hostlist(
+                "",
+            ),
+            partition: Some(
+                "debug",
+            ),
+            account: Some(
+                "lab",
+            ),
+            admin_comment: None,
+            site_factor: 0,
+            network: None,
+            comment: None,
+            extra: None,
+            batch_features: None,
+            batch_host: None,
+            burst_buffer: None,
+            burst_buffer_state: None,
+            system_comment: None,
+            qos: Some(
+                "normal",
+            ),
+            preemptable_time: None,
+            licenses: None,
+            state_description: None,
+            reservation: None,
+            mcs_label: None,
+            exit_code: Exited(
+                0,
+            ),
+            derived_exit_code: Exited(
+                0,
+            ),
+            gres_total: None,
+            resources: None,
+            gres_detail: [],
+            name: Some(
+                "pinned",
+            ),
+            user_name: None,
+            wckey: None,
+            required_switches: 0,
+            wait_for_switches: 0ns,
+            alloc_node: Some(
+                "cluster",
+            ),
+            node_indices: [],
+            features: None,
+            prefer: None,
+            cluster_features: None,
+            work_dir: Some(
+                "/tmp",
+            ),
+            dependency: None,
+            command: None,
+            cpus: 4,
+            max_cpus: None,
+            node_count: 1,
+            max_nodes: None,
+            job_sizes: [],
+            requeue: true,
+            tasks_per_node: None,
+            tasks_per_tres: None,
+            tasks: Some(
+                4,
+            ),
+            shared: None,
+            cpu_frequency_min: None,
+            cpu_frequency_max: None,
+            cpu_frequency_governor: None,
+            cron: None,
+            contiguous: false,
+            core_spec: None,
+            cpus_per_task: Some(
+                1,
+            ),
+            min_cpus_per_node: 1,
+            min_memory: None,
+            min_tmp_disk_per_node: 0,
+            required_nodes: None,
+            required_node_indices: [],
+            excluded_nodes: None,
+            excluded_node_indices: [],
+            std_err: None,
+            std_in: Some(
+                "/dev/null",
+            ),
+            std_out: None,
+            multi_core: Some(
+                MultiCore {
+                    boards_per_node: None,
+                    sockets_per_board: None,
+                    sockets_per_node: None,
+                    cores_per_socket: None,
+                    threads_per_core: None,
+                    tasks_per_board: None,
+                    tasks_per_socket: None,
+                    tasks_per_core: None,
+                    plane_size: None,
+                },
+            ),
+            flags: JobFlags(
+                NTASKS_SET | USE_DEFAULT_ACCOUNT | USE_DEFAULT_PARTITION | USE_DEFAULT_QOS | USE_DEFAULT_WCKEY | PARTITION_ASSIGNED,
+            ),
+            tres_alloc: None,
+            tres_req: Some(
+                Tres(
+                    "cpu=4,mem=4000M,node=1,billing=4",
+                ),
+            ),
+            start_protocol_version: 10240,
+            fed_origin: None,
+            fed_siblings_active: 0,
+            fed_siblings_active_names: None,
+            fed_siblings_viable: 0,
+            fed_siblings_viable_names: None,
+            cpus_per_tres: None,
+            mem_per_tres: None,
+            tres_bind: None,
+            tres_freq: None,
+            tres_per_job: None,
+            tres_per_node: None,
+            tres_per_socket: None,
+            tres_per_task: None,
+            mail_type: MailFlags(
+                0x0,
+            ),
+            mail_user: Some(
+                "alice",
             ),
             selinux_context: None,
         },

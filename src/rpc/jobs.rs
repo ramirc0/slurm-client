@@ -19,7 +19,7 @@ use crate::user::{Gid, Uid};
 
 const JOB_STATE_BASE: u32 = 0xff;
 /// What Slurm adds to a nice value and to a site factor, so both pack as unsigned.
-const NICE_OFFSET: i64 = 0x8000_0000;
+pub(super) const NICE_OFFSET: i64 = 0x8000_0000;
 /// The flag byte that precedes multi-core data.
 const HAS_MULTI_CORE: u8 = 0xff;
 

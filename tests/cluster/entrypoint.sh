@@ -50,6 +50,11 @@ submit bob --job-name=held --hold --ntasks=2 --mem-per-cpu=50 --constraint=fast 
 until_ok sh -c "squeue -h -n running -o %T | grep -q RUNNING"
 until_ok sh -c "squeue -h -s -o %j | grep -q nap"
 
+# Two jobs that wait for the running job's CPUs, so they have priorities. An administrator pins the second.
+submit alice --job-name=waiting --ntasks=4 --nice=3 --wrap 'true'
+submit alice --job-name=pinned --ntasks=4 --wrap 'true'
+scontrol update JobName=pinned Priority=77
+
 # A reservation for the tests to find. Its fixed start keeps recorded fixtures stable.
 scontrol create reservation ReservationName=maint StartTime=2030-01-01T00:00:00 Duration=120 \
 	Users=alice,bob Nodes=cluster Flags=MAINT,IGNORE_JOBS,PURGE_COMP=00:10:00 Licenses=matlab:2 \
