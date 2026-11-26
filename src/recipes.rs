@@ -7,5 +7,7 @@
 //! | Recipe | Task | Slurm's command |
 //! | --- | --- | --- |
 //! | [`capacity`] | Free cores, memory and GPUs in each partition | `sinfo` |
+//! | [`submit_and_wait`] | Submit a batch job, wait for it and report its result | `sbatch --wait` |
 
 pub mod capacity;
+pub mod submit_and_wait;

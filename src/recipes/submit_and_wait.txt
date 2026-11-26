@@ -1,0 +1,4 @@
+job 47 submitted
+job 47 waits: Priority
+job 47 is Running on cluster
+job 47 ended Completed after 12 s with Exited(0)
