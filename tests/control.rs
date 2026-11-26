@@ -3,7 +3,7 @@
 //!
 //! Run with `just cluster-control-check`.
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use slurm_client::{
     BatchJob, Client, Config, Error, Job, JobBaseState, JobUpdate, Limit, Memory, ReturnCode,
@@ -163,19 +163,8 @@ async fn the_controller_keeps_what_a_submission_asks_for() {
     let kept = &slurm.job(submitted).await.unwrap()[0];
     // The request names no user, and the controller takes alice from its credential.
     assert_eq!(kept.user_id, named(&slurm, "array").await.user_id);
-    assert_eq!(kept.name.as_deref(), Some("asked"));
-    assert_eq!(kept.partition.as_deref(), Some("long"));
-    assert_eq!(kept.account.as_deref(), Some("lab"));
-    assert_eq!(kept.qos.as_deref(), Some("normal"));
-    assert_eq!(kept.tasks, Some(2));
-    assert_eq!(kept.cpus_per_task, Some(2));
     assert_eq!(kept.cpus, 4);
     assert_eq!(kept.node_count, 1);
-    assert_eq!(kept.min_memory, Some(Memory::PerCpu(100)));
-    assert_eq!(
-        kept.time_limit,
-        Some(Limit::Finite(Duration::from_secs(600)))
-    );
     assert_eq!(kept.work_dir.as_deref(), Some("/home/alice"));
     assert_eq!(kept.std_out.as_deref(), Some("/home/alice/asked-%j.out"));
     assert_eq!(kept.std_err.as_deref(), Some("/tmp/asked-%j.err"));
@@ -187,4 +176,280 @@ async fn the_controller_keeps_what_a_submission_asks_for() {
         slurm.submit(&nowhere).await,
         Err(Error::Slurm(ReturnCode::ESLURM_INVALID_PARTITION_NAME))
     ));
+}
+
+/// One setting of a request, and what the controller's record of the job must then show.
+struct Asked<Request> {
+    request: Request,
+    /// Whether the value is one the controller accepts, so a refusal fails the test.
+    ordinary: bool,
+    kept: Box<dyn Fn(&Job) -> bool>,
+}
+
+fn asked<Request, Value: PartialEq + 'static>(
+    request: Request,
+    ordinary: bool,
+    field: fn(&Job) -> Value,
+    value: Value,
+) -> Asked<Request> {
+    Asked {
+        request,
+        ordinary,
+        kept: Box::new(move |job| field(job) == value),
+    }
+}
+
+const NO_VAL: u32 = 0xffff_fffe;
+
+fn minutes(count: u32) -> Limit<Duration> {
+    Limit::Finite(Duration::from_secs(u64::from(count) * 60))
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn the_controller_keeps_each_submitted_setting_or_the_call_fails() {
+    let slurm = slurm().await;
+    let job = || {
+        BatchJob::new("#!/bin/sh\ntrue\n")
+            .name("each-setting")
+            .held()
+    };
+    let most = (1 << 63) - 3;
+    let submissions = [
+        asked(job().tasks(1), true, |job| job.tasks, Some(1)),
+        asked(job().tasks(4), true, |job| job.tasks, Some(4)),
+        asked(
+            job().tasks(NO_VAL - 1),
+            false,
+            |job| job.tasks,
+            Some(NO_VAL - 1),
+        ),
+        asked(job().tasks(NO_VAL), false, |job| job.tasks, Some(NO_VAL)),
+        asked(
+            job().tasks(u32::MAX),
+            false,
+            |job| job.tasks,
+            Some(u32::MAX),
+        ),
+        asked(job().cpus(1), true, |job| job.cpus_per_task, Some(1)),
+        asked(job().cpus(4), true, |job| job.cpus_per_task, Some(4)),
+        asked(
+            job().cpus(0xfffd),
+            false,
+            |job| job.cpus_per_task,
+            Some(0xfffd),
+        ),
+        asked(
+            job().cpus(0xfffe),
+            false,
+            |job| job.cpus_per_task,
+            Some(0xfffe),
+        ),
+        asked(
+            job().cpus(0xffff),
+            false,
+            |job| job.cpus_per_task,
+            Some(0xffff),
+        ),
+        asked(job().nodes(1), true, |job| job.max_nodes, Some(1)),
+        asked(
+            job().nodes(NO_VAL - 1),
+            false,
+            |job| job.max_nodes,
+            Some(NO_VAL - 1),
+        ),
+        asked(
+            job().nodes(NO_VAL),
+            false,
+            |job| job.max_nodes,
+            Some(NO_VAL),
+        ),
+    ];
+    let memory = [
+        (Memory::PerNode(100), true),
+        (Memory::PerCpu(100), true),
+        (Memory::PerNode(most), false),
+        (Memory::PerCpu(most), false),
+        (Memory::PerNode(most + 1), false),
+        (Memory::PerCpu(most + 1), false),
+        (Memory::PerNode(1 << 63), false),
+        (Memory::PerCpu(u64::MAX), false),
+    ]
+    .map(|(amount, ordinary)| {
+        asked(
+            job().memory(amount),
+            ordinary,
+            |job| job.min_memory,
+            Some(amount),
+        )
+    });
+    let time_limits = [
+        (minutes(1), true),
+        (minutes(30), true),
+        (Limit::Unlimited, false),
+        (minutes(NO_VAL - 1), false),
+        (minutes(NO_VAL), false),
+        (minutes(u32::MAX), false),
+    ]
+    .map(|(limit, ordinary)| {
+        asked(
+            job().time_limit(limit),
+            ordinary,
+            |job| job.time_limit,
+            Some(limit),
+        )
+    });
+    let names = ["x", "a name, with: marks", "näme"].map(|name| {
+        let named = Some(name.to_owned());
+        asked(job().name(name), true, |job| job.name.clone(), named)
+    });
+    let every = submissions
+        .into_iter()
+        .chain(memory)
+        .chain(time_limits)
+        .chain(names);
+    for Asked {
+        request,
+        ordinary,
+        kept,
+    } in every
+    {
+        match slurm.submit(&request).await {
+            Ok(submitted) => {
+                let job = &slurm.job(submitted).await.unwrap()[0];
+                assert!(kept(job), "{request:?} became {job:?}");
+                slurm.cancel(submitted).await.unwrap();
+            }
+            Err(refusal) => assert!(!ordinary, "{request:?}: {refusal}"),
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn the_controller_keeps_each_changed_setting_or_the_call_fails() {
+    let slurm = slurm().await;
+    let job = BatchJob::new("#!/bin/sh\ntrue\n")
+        .name("each-change")
+        .time_limit(minutes(20))
+        .held();
+    let submitted = slurm.submit(&job).await.unwrap();
+    let change = JobUpdate::default;
+    let later = SystemTime::UNIX_EPOCH + Duration::from_secs(2_208_988_801);
+    let changes = [
+        asked(
+            change().name("changed"),
+            true,
+            |job| job.name.clone(),
+            Some("changed".to_owned()),
+        ),
+        asked(
+            change().comment("a, b"),
+            true,
+            |job| job.comment.clone(),
+            Some("a, b".to_owned()),
+        ),
+        asked(
+            change().partition("long"),
+            true,
+            |job| job.partition.clone(),
+            Some("long".to_owned()),
+        ),
+        asked(
+            change().account("lab"),
+            true,
+            |job| job.account.clone(),
+            Some("lab".to_owned()),
+        ),
+        asked(
+            change().qos("normal"),
+            true,
+            |job| job.qos.clone(),
+            Some("normal".to_owned()),
+        ),
+        asked(
+            change().time_limit(minutes(5)),
+            true,
+            |job| job.time_limit,
+            Some(minutes(5)),
+        ),
+        asked(
+            change().time_limit(minutes(NO_VAL - 1)),
+            false,
+            |job| job.time_limit,
+            Some(minutes(NO_VAL - 1)),
+        ),
+        asked(
+            change().time_limit(minutes(NO_VAL)),
+            false,
+            |job| job.time_limit,
+            Some(minutes(NO_VAL)),
+        ),
+        asked(
+            change().begin(later),
+            true,
+            |job| job.start_time,
+            Some(later),
+        ),
+        asked(
+            change().begin(SystemTime::UNIX_EPOCH),
+            false,
+            |job| job.start_time,
+            Some(SystemTime::UNIX_EPOCH),
+        ),
+        asked(change().nice(7), true, |job| job.nice, 7),
+        asked(
+            change().nice(i32::MAX - 2),
+            false,
+            |job| job.nice,
+            i64::from(i32::MAX - 2),
+        ),
+        asked(
+            change().nice(i32::MAX - 1),
+            false,
+            |job| job.nice,
+            i64::from(i32::MAX - 1),
+        ),
+        asked(
+            change().nice(i32::MAX),
+            false,
+            |job| job.nice,
+            i64::from(i32::MAX),
+        ),
+        asked(
+            change().nice(i32::MIN),
+            false,
+            |job| job.nice,
+            i64::from(i32::MIN),
+        ),
+        asked(change().priority(0), true, |job| job.priority, 0),
+        asked(
+            change().priority(NO_VAL - 1),
+            false,
+            |job| job.priority,
+            NO_VAL - 1,
+        ),
+        asked(change().priority(NO_VAL), false, |job| job.priority, NO_VAL),
+        asked(
+            change().priority(u32::MAX),
+            false,
+            |job| job.priority,
+            u32::MAX,
+        ),
+    ];
+    for Asked {
+        request,
+        ordinary,
+        kept,
+    } in changes
+    {
+        match slurm.update(submitted, &request).await {
+            Ok(()) => {
+                let job = &slurm.job(submitted).await.unwrap()[0];
+                assert!(kept(job), "{request:?} became {job:?}");
+            }
+            Err(refusal) => assert!(!ordinary, "{request:?}: {refusal}"),
+        }
+    }
+    slurm.cancel(submitted).await.unwrap();
 }
