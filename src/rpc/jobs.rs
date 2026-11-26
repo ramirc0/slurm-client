@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use super::{SHOW_ALL, SHOW_DETAIL};
 use crate::error::DecodeError;
+use crate::gres::Gres;
 use crate::job::{
     ExitCode, Job, JobBaseState, JobFlags, JobId, JobResources, JobShared, JobState, JobStateFlags,
     MailFlags, MultiCore, StateReason,
@@ -13,6 +14,7 @@ use crate::listing::{Listing, instant};
 use crate::memory::Memory;
 use crate::pack::{Pack, Unpack};
 use crate::protocol::Protocol;
+use crate::tres::Tres;
 use crate::user::{Gid, Uid};
 
 const NO_VAL: u32 = 0xffff_fffe;
@@ -401,9 +403,9 @@ fn job(u: &mut Unpack, protocol: Protocol) -> Result<Job, DecodeError> {
         mcs_label,
         exit_code: exit_code(exit_status),
         derived_exit_code: exit_code(derived_ec),
-        gres_total,
+        gres_total: gres_total.map(Gres::from),
         resources: job_resrcs,
-        gres_detail: gres_detail_str,
+        gres_detail: gres_detail_str.into_iter().map(Gres::from).collect(),
         name,
         user_name,
         wckey,
@@ -452,22 +454,22 @@ fn job(u: &mut Unpack, protocol: Protocol) -> Result<Job, DecodeError> {
         std_out,
         multi_core: mc_ptr,
         flags: JobFlags::from_bits_retain(bitflags),
-        tres_alloc: tres_alloc_str,
-        tres_req: tres_req_str,
+        tres_alloc: tres_alloc_str.map(Tres::from),
+        tres_req: tres_req_str.map(Tres::from),
         start_protocol_version: start_protocol_ver,
         fed_origin: fed_origin_str,
         fed_siblings_active,
         fed_siblings_active_names: fed_siblings_active_str,
         fed_siblings_viable,
         fed_siblings_viable_names: fed_siblings_viable_str,
-        cpus_per_tres,
-        mem_per_tres,
+        cpus_per_tres: cpus_per_tres.map(Tres::from),
+        mem_per_tres: mem_per_tres.map(Tres::from),
         tres_bind,
         tres_freq,
-        tres_per_job,
-        tres_per_node,
-        tres_per_socket,
-        tres_per_task,
+        tres_per_job: tres_per_job.map(Tres::from),
+        tres_per_node: tres_per_node.map(Tres::from),
+        tres_per_socket: tres_per_socket.map(Tres::from),
+        tres_per_task: tres_per_task.map(Tres::from),
         mail_type: MailFlags::from_bits_retain(mail_type),
         mail_user,
         selinux_context,

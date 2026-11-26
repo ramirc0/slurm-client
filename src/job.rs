@@ -8,9 +8,11 @@ use std::time::{Duration, SystemTime};
 
 use bitflags::bitflags;
 
+use crate::gres::Gres;
 use crate::hostlist::Hostlist;
 use crate::limit::Limit;
 use crate::memory::Memory;
+use crate::tres::Tres;
 use crate::user::{Gid, Uid};
 
 /// A job's number.
@@ -184,11 +186,11 @@ pub struct Job {
     /// The worst exit code among the job's steps.
     pub derived_exit_code: ExitCode,
     /// The generic resources allocated to the job.
-    pub gres_total: Option<String>,
+    pub gres_total: Option<Gres>,
     /// The CPUs, memory and cores the job holds on each node.
     pub resources: Option<JobResources>,
     /// The generic resources the job holds on each node, with their indices.
-    pub gres_detail: Vec<String>,
+    pub gres_detail: Vec<Gres>,
     /// The job's name.
     pub name: Option<String>,
     /// The owner's login name, when the controller sends one. It is the name the controller's
@@ -275,9 +277,9 @@ pub struct Job {
     /// The job's switches.
     pub flags: JobFlags,
     /// The trackable resources allocated to the job, such as `cpu=4,mem=16G,node=1`.
-    pub tres_alloc: Option<String>,
+    pub tres_alloc: Option<Tres>,
     /// The trackable resources the job asks for.
-    pub tres_req: Option<String>,
+    pub tres_req: Option<Tres>,
     /// The protocol version of the slurmd that started the job.
     pub start_protocol_version: u16,
     /// The federation cluster the job was submitted to.
@@ -290,22 +292,22 @@ pub struct Job {
     pub fed_siblings_viable: u64,
     /// The names of those clusters.
     pub fed_siblings_viable_names: Option<String>,
-    /// CPUs per generic resource, such as `gres/gpu:8`.
-    pub cpus_per_tres: Option<String>,
-    /// Memory per generic resource.
-    pub mem_per_tres: Option<String>,
+    /// CPUs for each unit of a resource, such as `gres/gpu:8`.
+    pub cpus_per_tres: Option<Tres>,
+    /// Mebibytes of memory for each unit of a resource, such as `gres/gpu:1024`.
+    pub mem_per_tres: Option<Tres>,
     /// How tasks are bound to generic resources.
     pub tres_bind: Option<String>,
     /// The frequency of generic resources.
     pub tres_freq: Option<String>,
-    /// Generic resources for the whole job.
-    pub tres_per_job: Option<String>,
-    /// Generic resources for each node.
-    pub tres_per_node: Option<String>,
-    /// Generic resources for each socket.
-    pub tres_per_socket: Option<String>,
-    /// Generic resources for each task.
-    pub tres_per_task: Option<String>,
+    /// Resources for the whole job, such as `gres/gpu:a100:2`.
+    pub tres_per_job: Option<Tres>,
+    /// Resources for each node.
+    pub tres_per_node: Option<Tres>,
+    /// Resources for each socket.
+    pub tres_per_socket: Option<Tres>,
+    /// Resources for each task.
+    pub tres_per_task: Option<Tres>,
     /// The events the owner is mailed about.
     pub mail_type: MailFlags,
     /// Who is mailed.

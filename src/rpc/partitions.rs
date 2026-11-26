@@ -12,6 +12,7 @@ use crate::partition::{
     JobDefault, Oversubscribe, Partition, PartitionFlags, PartitionState, PreemptMode,
 };
 use crate::protocol::Protocol;
+use crate::tres::Tres;
 
 /// The bit of `max_share` that forces sharing.
 const SHARED_FORCE: u16 = 0x8000;
@@ -144,7 +145,7 @@ fn partition(u: &mut Unpack, _protocol: Protocol) -> Result<Partition, DecodeErr
         nodesets,
         node_indices: node_inx,
         billing_weights: billing_weights_str,
-        tres: tres_fmt_str,
+        tres: tres_fmt_str.map(Tres::from),
         job_defaults: job_defaults_list,
     })
 }

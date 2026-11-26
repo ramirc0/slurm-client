@@ -263,10 +263,14 @@ Listing {
                 CPUS_SET | WAS_RUNNING | MEM_SET | USE_DEFAULT_ACCOUNT | USE_DEFAULT_PARTITION | USE_DEFAULT_QOS | USE_DEFAULT_WCKEY | PARTITION_ASSIGNED,
             ),
             tres_alloc: Some(
-                "cpu=2,mem=100M,node=1,billing=2",
+                Tres(
+                    "cpu=2,mem=100M,node=1,billing=2",
+                ),
             ),
             tres_req: Some(
-                "cpu=2,mem=100M,node=1,billing=2",
+                Tres(
+                    "cpu=2,mem=100M,node=1,billing=2",
+                ),
             ),
             start_protocol_version: 10240,
             fed_origin: None,
@@ -282,7 +286,9 @@ Listing {
             tres_per_node: None,
             tres_per_socket: None,
             tres_per_task: Some(
-                "cpu:2",
+                Tres(
+                    "cpu:2",
+                ),
             ),
             mail_type: MailFlags(
                 END | FAIL,
@@ -484,7 +490,9 @@ Listing {
             ),
             tres_alloc: None,
             tres_req: Some(
-                "cpu=1,mem=4000M,node=1,billing=1",
+                Tres(
+                    "cpu=1,mem=4000M,node=1,billing=1",
+                ),
             ),
             start_protocol_version: 10240,
             fed_origin: None,
@@ -696,7 +704,9 @@ Listing {
             ),
             tres_alloc: None,
             tres_req: Some(
-                "cpu=2,mem=100M,node=1,billing=2",
+                Tres(
+                    "cpu=2,mem=100M,node=1,billing=2",
+                ),
             ),
             start_protocol_version: 10240,
             fed_origin: None,

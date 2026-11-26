@@ -24,6 +24,7 @@ mod client;
 mod conf;
 mod error;
 mod frame;
+mod gres;
 mod hostlist;
 mod job;
 mod limit;
@@ -35,11 +36,13 @@ mod pack;
 mod partition;
 mod protocol;
 mod rpc;
+mod tres;
 mod user;
 
 pub use auth::Auth;
 pub use client::{Client, Config};
 pub use error::{DecodeError, Error, ReturnCode};
+pub use gres::{Gres, GresEntry, GresError};
 pub use hostlist::{Hostlist, HostlistError};
 pub use job::{
     ExitCode, Job, JobBaseState, JobFlags, JobId, JobResources, JobShared, JobState, JobStateFlags,
@@ -54,4 +57,5 @@ pub use partition::{
     JobDefault, Oversubscribe, Partition, PartitionFlags, PartitionState, PreemptMode,
 };
 pub use protocol::Protocol;
+pub use tres::{Tres, TresCount, TresError};
 pub use user::{Gid, Uid};

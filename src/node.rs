@@ -4,6 +4,8 @@ use std::time::SystemTime;
 
 use bitflags::bitflags;
 
+use crate::gres::Gres;
+use crate::tres::Tres;
 use crate::user::Uid;
 
 /// One node, with every field of Slurm's `node_info_t`.
@@ -92,7 +94,7 @@ pub struct Node {
     /// Mebibytes of memory allocated to jobs.
     pub alloc_memory: u64,
     /// The trackable resources allocated to jobs, such as `cpu=8,mem=64G,gres/gpu=2`.
-    pub alloc_tres: Option<String>,
+    pub alloc_tres: Option<Tres>,
     /// The allocated resources weighed by the partition's billing weights.
     pub alloc_tres_weighted: f64,
     /// The node's CPU architecture.
@@ -102,11 +104,11 @@ pub struct Node {
     /// The features the node has now.
     pub active_features: Vec<String>,
     /// The node's generic resources, such as `gpu:4`.
-    pub gres: Option<String>,
+    pub gres: Option<Gres>,
     /// The generic resources being drained.
-    pub gres_drain: Option<String>,
+    pub gres_drain: Option<Gres>,
     /// The generic resources in use, such as `gpu:2`.
-    pub gres_used: Option<String>,
+    pub gres_used: Option<Gres>,
     /// The node's operating system.
     pub operating_system: Option<String>,
     /// The administrator's comment.
@@ -126,7 +128,7 @@ pub struct Node {
     /// The node's power cap in watts.
     pub power_cap: Option<u32>,
     /// The node's trackable resources, such as `cpu=32,mem=350000M,billing=32,gres/gpu=4`.
-    pub tres: Option<String>,
+    pub tres: Option<Tres>,
     /// The reservation that holds the node.
     pub reservation: Option<String>,
 }

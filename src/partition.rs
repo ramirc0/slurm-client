@@ -7,6 +7,7 @@ use bitflags::bitflags;
 use crate::hostlist::Hostlist;
 use crate::limit::Limit;
 use crate::memory::Memory;
+use crate::tres::Tres;
 
 /// One partition, with every field of Slurm's `partition_info_t`.
 ///
@@ -103,7 +104,7 @@ pub struct Partition {
     /// The `TRESBillingWeights` setting.
     pub billing_weights: Option<String>,
     /// The partition's trackable resources, such as `cpu=64,mem=512G,node=2`.
-    pub tres: Option<String>,
+    pub tres: Option<Tres>,
     /// Per-GPU defaults for jobs that ask for none.
     pub job_defaults: Vec<JobDefault>,
 }

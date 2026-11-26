@@ -62,7 +62,9 @@ Listing {
             ],
             billing_weights: None,
             tres: Some(
-                "cpu=4,mem=4000M,node=1,billing=4",
+                Tres(
+                    "cpu=4,mem=4000M,node=1,billing=4",
+                ),
             ),
             job_defaults: [],
         },
@@ -118,7 +120,9 @@ Listing {
             ],
             billing_weights: None,
             tres: Some(
-                "cpu=4,mem=4000M,node=1,billing=4",
+                Tres(
+                    "cpu=4,mem=4000M,node=1,billing=4",
+                ),
             ),
             job_defaults: [],
         },
@@ -204,7 +208,9 @@ Listing {
                 "CPU=1.0,Mem=0.25G",
             ),
             tres: Some(
-                "cpu=4,mem=4000M,node=1,billing=4",
+                Tres(
+                    "cpu=4,mem=4000M,node=1,billing=4",
+                ),
             ),
             job_defaults: [
                 CpusPerGpu(

@@ -38,8 +38,8 @@ fn csv(list: &[String]) -> String {
     list.join(",")
 }
 
-fn text(value: Option<&String>) -> &str {
-    value.map_or("", String::as_str)
+fn text<T: ToString>(value: Option<&T>) -> String {
+    value.map_or_else(String::new, T::to_string)
 }
 
 fn assert_matches_scontrol(partition: &Partition, shown: &Value) {
@@ -259,6 +259,29 @@ async fn nodes_match_scontrol() {
         assert_eq!(text(node.gres.as_ref()), shown["gres"], "{name}");
         assert_eq!(text(node.gres_used.as_ref()), shown["gres_used"], "{name}");
         assert_eq!(text(node.tres.as_ref()), shown["tres"], "{name}");
+        for gres in [&node.gres, &node.gres_drain, &node.gres_used]
+            .into_iter()
+            .flatten()
+        {
+            gres.entries()
+                .unwrap_or_else(|error| panic!("{name}: {error}"));
+        }
+        if let Some(tres) = &node.tres {
+            assert_eq!(
+                tres.count_of("cpu").unwrap(),
+                Some(u64::from(node.cpus)),
+                "{name}"
+            );
+            assert_eq!(
+                tres.count_of("mem").unwrap(),
+                Some(node.real_memory),
+                "{name}"
+            );
+        }
+        if let Some(tres) = &node.alloc_tres {
+            tres.counts()
+                .unwrap_or_else(|error| panic!("{name}: {error}"));
+        }
         assert_eq!(text(node.reason.as_ref()), shown["reason"], "{name}");
         assert_eq!(text(node.comment.as_ref()), shown["comment"], "{name}");
         assert_eq!(
@@ -536,6 +559,26 @@ fn assert_job_matches_squeue(job: &Job, shown: &Value) {
         shown["gres_detail"].as_array().unwrap().len(),
         "{id}"
     );
+    for gres in job.gres_total.iter().chain(&job.gres_detail) {
+        gres.entries()
+            .unwrap_or_else(|error| panic!("{id}: {error}"));
+    }
+    for tres in [
+        &job.tres_req,
+        &job.tres_alloc,
+        &job.cpus_per_tres,
+        &job.mem_per_tres,
+        &job.tres_per_job,
+        &job.tres_per_node,
+        &job.tres_per_socket,
+        &job.tres_per_task,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        tres.counts()
+            .unwrap_or_else(|error| panic!("{id}: {error}"));
+    }
 }
 
 #[tokio::test]

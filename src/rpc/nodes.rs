@@ -2,10 +2,12 @@
 
 use super::{SHOW_ALL, SHOW_DETAIL};
 use crate::error::DecodeError;
+use crate::gres::Gres;
 use crate::listing::{Listing, instant};
 use crate::node::{Energy, ExternalSensors, Node, NodeBaseState, NodeState, NodeStateFlags};
 use crate::pack::{Pack, Unpack};
 use crate::protocol::Protocol;
+use crate::tres::Tres;
 use crate::user::Uid;
 
 const NODE_STATE_BASE: u32 = 0xf;
@@ -178,14 +180,14 @@ fn node(u: &mut Unpack, _protocol: Protocol) -> Result<Node, DecodeError> {
         slurmd_start_time,
         alloc_cpus,
         alloc_memory,
-        alloc_tres: tres_alloc_fmt_str,
+        alloc_tres: tres_alloc_fmt_str.map(Tres::from),
         alloc_tres_weighted: tres_alloc_weighted,
         architecture: arch,
         features,
         active_features: features_act,
-        gres,
-        gres_drain,
-        gres_used,
+        gres: gres.map(Gres::from),
+        gres_drain: gres_drain.map(Gres::from),
+        gres_used: gres_used.map(Gres::from),
         operating_system: os,
         comment,
         extra,
@@ -195,7 +197,7 @@ fn node(u: &mut Unpack, _protocol: Protocol) -> Result<Node, DecodeError> {
         energy,
         external_sensors,
         power_cap: cap_watts,
-        tres: tres_fmt_str,
+        tres: tres_fmt_str.map(Tres::from),
         reservation: resv_name,
     })
 }

@@ -73,7 +73,9 @@ Listing {
             alloc_cpus: 2,
             alloc_memory: 100,
             alloc_tres: Some(
-                "cpu=2,mem=100M",
+                Tres(
+                    "cpu=2,mem=100M",
+                ),
             ),
             alloc_tres_weighted: 2.0,
             architecture: Some(
@@ -89,7 +91,9 @@ Listing {
             ],
             gres: None,
             gres_drain: Some(
-                "N/A",
+                Gres(
+                    "N/A",
+                ),
             ),
             gres_used: None,
             operating_system: Some(
@@ -122,7 +126,9 @@ Listing {
             },
             power_cap: None,
             tres: Some(
-                "cpu=4,mem=4000M,billing=4",
+                Tres(
+                    "cpu=4,mem=4000M,billing=4",
+                ),
             ),
             reservation: None,
         },
