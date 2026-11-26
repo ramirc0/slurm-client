@@ -1367,4 +1367,146 @@ mod tests {
         proxy.abort();
         sent.lock().unwrap().take()
     }
+
+    /// The description that `command` sent for `ours`, compared byte for byte. The environment is
+    /// taken from the command's request, because only the command knows what it adds.
+    async fn assert_sent_as(command: &[&str], ours: JobDescription, slurm: &Client) {
+        use rpc::job_description::tests::first_difference;
+        let message = if ours.script.is_some() {
+            MessageType::REQUEST_SUBMIT_BATCH_JOB
+        } else {
+            MessageType::REQUEST_UPDATE_JOB
+        };
+        let Some(theirs) = request_of(command, message, &slurm.config.controllers[0]).await else {
+            panic!("{command:?} sent no {message}");
+        };
+        let with = |environment: Vec<String>| {
+            let job = JobDescription {
+                environment,
+                ..ours.clone()
+            };
+            rpc::job_description::encode(&job, slurm.protocol).unwrap()
+        };
+        // The array's count ends where no variable and one variable first differ.
+        let count = first_difference(&with(Vec::new()), &with(vec![String::new()])).unwrap() - 3;
+        let environment = theirs.get(count..).unwrap_or_default();
+        let environment = crate::pack::Unpack::new(environment).str_array();
+        let ours = with(environment.unwrap_or_default());
+        if let Some(at) = first_difference(&ours, &theirs) {
+            let around = |bytes: &[u8]| {
+                let bytes = &bytes[at.saturating_sub(24)..bytes.len().min(at + 40)];
+                format!("{bytes:?}\n{}", String::from_utf8_lossy(bytes))
+            };
+            panic!(
+                "{command:?} at {at}\nours:   {}\ntheirs: {}",
+                around(&ours),
+                around(&theirs)
+            );
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "needs the private cluster"]
+    async fn each_pair_of_settings_is_sent_as_slurms_commands_send_it() {
+        type Setting = (&'static str, fn(&mut JobDescription));
+        let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+
+        let script = "#!/bin/sh\ntrue\n";
+        std::fs::write("pairs.sh", script).unwrap();
+        // sbatch sends the session it runs in, which is this test's: the sixth field.
+        let stat = std::fs::read_to_string("/proc/self/stat").unwrap();
+        let session = stat.split_whitespace().nth(5).unwrap().parse().unwrap();
+        let options: [Setting; 13] = [
+            ("--job-name=pair", |job| job.name = Some("pair".into())),
+            ("--partition=long", |job| {
+                job.partition = Some("long".into());
+            }),
+            ("--account=lab", |job| job.account = Some("lab".into())),
+            ("--qos=normal", |job| job.qos = Some("normal".into())),
+            ("--time=10", |job| {
+                job.time_limit = Some(Limit::Finite(Duration::from_secs(600)));
+            }),
+            ("--ntasks=2", |job| job.num_tasks = Some(2)),
+            ("--cpus-per-task=2", |job| job.cpus_per_task = Some(2)),
+            ("--nodes=1", |job| {
+                (job.min_nodes, job.max_nodes) = (Some(1), Some(1));
+            }),
+            ("--mem=100", |job| {
+                job.pn_min_memory = Some(crate::Memory::PerNode(100));
+            }),
+            ("--mem-per-cpu=50", |job| {
+                job.pn_min_memory = Some(crate::Memory::PerCpu(50));
+            }),
+            ("--chdir=/home/alice", |job| {
+                job.work_dir = Some("/home/alice".into());
+            }),
+            ("--output=pair-%j.out", |job| {
+                job.std_out = Some("pair-%j.out".into());
+            }),
+            ("--error=/tmp/pair-%j.err", |job| {
+                job.std_err = Some("/tmp/pair-%j.err".into());
+            }),
+        ];
+        // sbatch refuses the two memory forms together, and sends nothing.
+        let exclusive = ["--mem=100", "--mem-per-cpu=50"];
+        for (first, (option, set)) in options.iter().enumerate() {
+            for (other, set_other) in &options[first..] {
+                if [*option, *other] == exclusive {
+                    continue;
+                }
+                let mut command = vec!["sbatch", "--propagate=NONE", "--hold", option];
+                if other != option {
+                    command.push(other);
+                }
+                command.push("./pairs.sh");
+                let mut job = JobDescription {
+                    script: Some(script.into()),
+                    argv: vec!["./pairs.sh".into()],
+                    submit_line: Some(command.join(" ")),
+                    alloc_sid: Some(session),
+                    name: Some("pairs.sh".into()),
+                    work_dir: Some("/tmp".into()),
+                    priority: Some(Limit::Finite(0)),
+                    ..JobDescription::default()
+                };
+                set(&mut job);
+                set_other(&mut job);
+                assert_sent_as(&command, job, &slurm).await;
+            }
+        }
+
+        let changes: [Setting; 9] = [
+            ("JobName=renamed", |job| job.name = Some("renamed".into())),
+            ("Partition=long", |job| job.partition = Some("long".into())),
+            ("TimeLimit=10", |job| {
+                job.time_limit = Some(Limit::Finite(Duration::from_secs(600)));
+            }),
+            ("Nice=7", |job| job.nice = Some(7)),
+            ("Priority=5000", |job| {
+                job.priority = Some(Limit::Finite(5000));
+            }),
+            ("Account=lab", |job| job.account = Some("lab".into())),
+            ("QOS=normal", |job| job.qos = Some("normal".into())),
+            ("Comment=moved", |job| job.comment = Some("moved".into())),
+            ("StartTime=2030-01-01T00:00:00", |job| {
+                job.begin_time =
+                    Some(std::time::SystemTime::UNIX_EPOCH + Duration::from_hours(525_960));
+            }),
+        ];
+        for (first, (change, set)) in changes.iter().enumerate() {
+            for (other, set_other) in &changes[first..] {
+                let mut command = vec!["scontrol", "update", "JobId=4", change];
+                if other != change {
+                    command.push(other);
+                }
+                let mut job = JobDescription {
+                    job_id_str: Some("4".into()),
+                    ..JobDescription::default()
+                };
+                set(&mut job);
+                set_other(&mut job);
+                assert_sent_as(&command, job, &slurm).await;
+            }
+        }
+    }
 }

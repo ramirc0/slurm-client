@@ -359,7 +359,7 @@ pub(crate) fn submitted(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// The request that scontrol sent on the private cluster of each anchor.
@@ -387,7 +387,7 @@ mod tests {
     }
 
     /// Where two byte strings first differ, for a failure that names the field to look at.
-    fn first_difference(ours: &[u8], theirs: &[u8]) -> Option<usize> {
+    pub(crate) fn first_difference(ours: &[u8], theirs: &[u8]) -> Option<usize> {
         ours.iter()
             .zip(theirs)
             .position(|(ours, theirs)| ours != theirs)

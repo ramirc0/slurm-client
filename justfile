@@ -48,6 +48,9 @@ cluster-check tag="slurm-23-11-4-1": (with-cluster tag "cargo test --test cluste
 # Run the tests that change the private cluster's jobs, inside a fresh one.
 cluster-control-check tag="slurm-23-11-4-1": (with-cluster tag "cargo test --test control -- --ignored")
 
+# Compare the request of each pair of job settings with what sbatch and scontrol send, inside a fresh private cluster.
+cluster-requests-check tag="slurm-23-11-4-1": (with-cluster tag "cargo test --lib -- --ignored each_pair_of_settings")
+
 # Run the comparisons with Slurm's own commands inside a fresh private cluster.
 cluster-live-check tag="slurm-23-11-4-1": (with-cluster tag "cargo test --test live -- --ignored")
 
@@ -56,9 +59,11 @@ anchors-check:
     just cluster-check slurm-23-11-4-1
     just cluster-control-check slurm-23-11-4-1
     just cluster-live-check slurm-23-11-4-1
+    just cluster-requests-check slurm-23-11-4-1
     just cluster-check slurm-25-11-9-1
     just cluster-control-check slurm-25-11-9-1
     just cluster-live-check slurm-25-11-9-1
+    just cluster-requests-check slurm-25-11-9-1
 
 # Record reply bodies from a fresh private cluster into tests/fixtures/<release>.
 fixtures tag="slurm-23-11-4-1" release="23.11": (with-cluster tag "just copy-fixtures " + release)
