@@ -148,3 +148,22 @@ fn partition(u: &mut Unpack, _protocol: Protocol) -> Result<Partition, DecodeErr
         job_defaults: job_defaults_list,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FIXTURE: &[u8] = include_bytes!("../../tests/fixtures/23.11/partitions.bin");
+
+    #[test]
+    fn decodes_the_private_clusters_partitions() {
+        insta::assert_debug_snapshot!(decode(FIXTURE, Protocol::V23_11).unwrap());
+    }
+
+    #[test]
+    fn a_cut_reply_fails_without_panicking() {
+        for len in 0..FIXTURE.len() {
+            assert!(decode(&FIXTURE[..len], Protocol::V23_11).is_err(), "{len}");
+        }
+    }
+}

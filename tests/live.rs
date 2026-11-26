@@ -37,8 +37,8 @@ fn csv(list: &[String]) -> String {
     list.join(",")
 }
 
-fn text(value: &Option<String>) -> &str {
-    value.as_deref().unwrap_or_default()
+fn text(value: Option<&String>) -> &str {
+    value.map_or("", String::as_str)
 }
 
 fn assert_matches_scontrol(partition: &Partition, shown: &Value) {
@@ -79,21 +79,37 @@ fn assert_matches_scontrol(partition: &Partition, shown: &Value) {
     );
     assert_eq!(csv(&partition.allow_qos), shown["qos"]["allowed"], "{name}");
     assert_eq!(csv(&partition.deny_qos), shown["qos"]["deny"], "{name}");
-    assert_eq!(text(&partition.qos), shown["qos"]["assigned"], "{name}");
-    assert_eq!(text(&partition.alternate), shown["alternate"], "{name}");
+    assert_eq!(
+        text(partition.qos.as_ref()),
+        shown["qos"]["assigned"],
+        "{name}"
+    );
+    assert_eq!(
+        text(partition.alternate.as_ref()),
+        shown["alternate"],
+        "{name}"
+    );
     assert_eq!(csv(&partition.nodesets), shown["node_sets"], "{name}");
     assert_eq!(
         csv(&partition.allow_alloc_nodes),
         shown["nodes"]["allowed_allocation"],
         "{name}"
     );
-    assert_eq!(text(&partition.tres), shown["tres"]["configured"], "{name}");
     assert_eq!(
-        text(&partition.billing_weights),
+        text(partition.tres.as_ref()),
+        shown["tres"]["configured"],
+        "{name}"
+    );
+    assert_eq!(
+        text(partition.billing_weights.as_ref()),
         shown["tres"]["billing_weights"],
         "{name}"
     );
+    assert_limits_match_scontrol(partition, shown);
+}
 
+fn assert_limits_match_scontrol(partition: &Partition, shown: &Value) {
+    let name = &partition.name;
     let maximums = &shown["maximums"];
     assert_eq!(
         minutes(partition.max_time),

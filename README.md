@@ -1,0 +1,66 @@
+# slurm-client
+
+A Rust client for the Slurm workload manager that speaks Slurm's own RPC protocol.
+
+## Description
+
+`slurm-client` talks to slurmctld the way `squeue`, `sinfo` and `scontrol` do, over Slurm's binary protocol. It links no Slurm library and runs no Slurm command. It frames its own messages and asks the local munged or SACK socket for the credential that signs each one.
+
+Each call returns typed records that hold every field Slurm sends. Unset values are `None`, and Slurm's "infinite" is `Limit::Unlimited`.
+
+The client speaks the protocol of Slurm 23.11, which controllers from 23.11 through 25.05 accept. It covers `ping` and partitions so far.
+
+## Getting Started
+
+### Dependencies
+
+* Rust 1.100 and a tokio runtime.
+* A host on the cluster, with slurm.conf and a running munged (`auth/munge`) or a SACK socket (`auth/slurm`).
+* For the private test cluster: Docker, [just](https://github.com/casey/just), and a clone of the Slurm source at `../references/SchedMD-slurm`.
+
+### Installing
+
+The crate is not on crates.io yet. Depend on it by path.
+
+```toml
+[dependencies]
+slurm-client = { path = "../slurm-rs/main" }
+```
+
+### Executing program
+
+```rust
+use slurm_client::{Client, Config};
+
+let slurm = Client::connect(Config::discover()?).await?;
+for partition in slurm.partitions().await?.records {
+    println!("{} {:?} {}", partition.name, partition.state, partition.nodes);
+}
+```
+
+Tests come in three sets.
+
+```
+just check           # format, lint, docs, unit tests
+just cluster-check   # tests inside a private one-node cluster in Docker
+just live-check      # read-only comparison against this host's cluster
+```
+
+`just fixtures` records reply bodies from the private cluster into `tests/fixtures`.
+
+## Help
+
+`Error::Unreachable` with "unexpected end of file" means the controller closed the connection without a reply. It does that when it rejects the protocol version, the credential or the message hash. The controller's log says which.
+
+## Authors
+
+Christian Ramirez
+
+## License
+
+This project is licensed under the GNU General Public License, version 2 or later. See [LICENSE](LICENSE).
+
+## Acknowledgments
+
+* [Slurm](https://github.com/SchedMD/slurm), whose source defines the protocol.
+* [README template](https://gist.github.com/DomPizzie/7a5ff55ffa9081f2de27c315f5018afc)

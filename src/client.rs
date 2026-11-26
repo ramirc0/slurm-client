@@ -306,3 +306,191 @@ impl Client {
         Ok(body.to_vec())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+    use std::sync::Arc;
+
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, UnixListener};
+
+    use super::*;
+    use crate::pack::Pack;
+
+    /// A SACK socket that signs every request.
+    fn sack(socket: &Path) {
+        let listener = UnixListener::bind(socket).unwrap();
+        tokio::spawn(async move {
+            loop {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let _protocol = stream.read_u16().await.unwrap();
+                let len = stream.read_u32().await.unwrap() as usize;
+                let mut rest = vec![0; len - 4];
+                stream.read_exact(&mut rest).await.unwrap();
+                stream.write_u32(4).await.unwrap();
+                stream.write_all(b"a.b\0").await.unwrap();
+            }
+        });
+    }
+
+    /// A reply frame with its length prefix, without a credential, as slurmctld sends it.
+    fn reply(message: MessageType, body: &[u8]) -> Vec<u8> {
+        let mut frame = Pack::default();
+        frame
+            .u16(Protocol::V23_11.number())
+            .u16(1 << 6)
+            .u16(message.0)
+            .u32(u32::try_from(body.len()).unwrap())
+            .u16(0)
+            .u16(0)
+            .u16(0)
+            .raw(body);
+        let frame = frame.into_bytes();
+        let mut prefixed = Pack::default();
+        prefixed.mem(&frame);
+        prefixed.into_bytes()
+    }
+
+    fn return_code(code: ReturnCode) -> Vec<u8> {
+        reply(MessageType::RESPONSE_SLURM_RC, &code.0.to_be_bytes())
+    }
+
+    /// A slurmctld that sends `replies` in turn, then repeats the last, and counts requests.
+    /// An empty reply hangs up.
+    async fn controller(replies: Vec<Vec<u8>>) -> (String, Arc<AtomicUsize>) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let requests = Arc::new(AtomicUsize::new(0));
+        let counted = requests.clone();
+        tokio::spawn(async move {
+            loop {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let served = counted.fetch_add(1, Ordering::SeqCst);
+                let reply = &replies[served.min(replies.len() - 1)];
+                if reply.is_empty() {
+                    continue;
+                }
+                let len = stream.read_u32().await.unwrap() as usize;
+                let mut request = vec![0; len];
+                stream.read_exact(&mut request).await.unwrap();
+                stream.write_all(reply).await.unwrap();
+            }
+        });
+        (address, requests)
+    }
+
+    /// A client of the controllers at `addresses` that signs through a mock SACK socket.
+    async fn client(addresses: Vec<String>, dir: &Path) -> Client {
+        let socket = dir.join("sack.socket");
+        sack(&socket);
+        let mut config = Config::new(addresses, Auth::Slurm { socket });
+        config.protocol = Some(Protocol::V23_11);
+        Client::connect(config).await.unwrap()
+    }
+
+    fn count(requests: &AtomicUsize) -> usize {
+        requests.load(Ordering::SeqCst)
+    }
+
+    #[tokio::test]
+    async fn calls_go_first_to_the_controller_that_answered_last() {
+        let dir = tempfile::tempdir().unwrap();
+        let (primary, refused) = controller(vec![Vec::new()]).await;
+        let (backup, answered) = controller(vec![return_code(ReturnCode(0))]).await;
+        let slurm = client(vec![primary, backup], dir.path()).await;
+        slurm.ping().await.unwrap();
+        assert_eq!((count(&refused), count(&answered)), (1, 1));
+        slurm.ping().await.unwrap();
+        slurm.ping().await.unwrap();
+        assert_eq!((count(&refused), count(&answered)), (1, 3));
+    }
+
+    #[tokio::test]
+    async fn a_controller_in_standby_passes_calls_on_to_the_next() {
+        let dir = tempfile::tempdir().unwrap();
+        let standby = return_code(ReturnCode::ESLURM_IN_STANDBY_MODE);
+        let (backup, standing_by) = controller(vec![standby]).await;
+        let (primary, answered) = controller(vec![return_code(ReturnCode(0))]).await;
+        let slurm = client(vec![backup, primary], dir.path()).await;
+        slurm.ping().await.unwrap();
+        slurm.ping().await.unwrap();
+        assert_eq!((count(&standing_by), count(&answered)), (1, 2));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_rate_limited_call_is_asked_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let limited = return_code(ReturnCode::SLURMCTLD_COMMUNICATIONS_BACKOFF);
+        let (address, requests) =
+            controller(vec![limited.clone(), limited, return_code(ReturnCode(0))]).await;
+        let slurm = client(vec![address], dir.path()).await;
+        slurm.ping().await.unwrap();
+        assert_eq!(count(&requests), 3);
+    }
+
+    #[tokio::test]
+    async fn refusals_and_wrong_replies_are_typed_errors() {
+        let dir = tempfile::tempdir().unwrap();
+        let denied = return_code(ReturnCode::ESLURM_ACCESS_DENIED);
+        let (address, _) = controller(vec![denied, return_code(ReturnCode(0))]).await;
+        let slurm = client(vec![address], dir.path()).await;
+        assert!(matches!(
+            slurm.partitions().await,
+            Err(Error::Slurm(ReturnCode::ESLURM_ACCESS_DENIED))
+        ));
+        assert!(matches!(
+            slurm.partitions().await,
+            Err(Error::Unexpected {
+                expected: MessageType::RESPONSE_PARTITION_INFO,
+                got: MessageType::RESPONSE_SLURM_RC,
+            })
+        ));
+    }
+
+    #[tokio::test]
+    async fn no_controller_and_no_credential_daemon_are_typed_errors() {
+        let dir = tempfile::tempdir().unwrap();
+        let (dead, _) = controller(vec![Vec::new()]).await;
+        let slurm = client(vec![dead], dir.path()).await;
+        assert!(
+            matches!(slurm.ping().await, Err(Error::Unreachable(reasons)) if reasons.len() == 1)
+        );
+
+        let socket = dir.path().join("absent.socket");
+        let mut config = Config::new(vec!["127.0.0.1:1".into()], Auth::Munge { socket });
+        config.protocol = Some(Protocol::V23_11);
+        let slurm = Client::connect(config).await.unwrap();
+        assert!(matches!(slurm.ping().await, Err(Error::Credential { .. })));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_credential_daemon_that_never_answers_fails_the_call() {
+        let dir = tempfile::tempdir().unwrap();
+        let socket = dir.path().join("munge.socket");
+        let _listener = UnixListener::bind(&socket).unwrap();
+        let mut config = Config::new(Vec::new(), Auth::Munge { socket });
+        config.protocol = Some(Protocol::V23_11);
+        let slurm = Client::connect(config).await.unwrap();
+        assert!(matches!(slurm.ping().await, Err(Error::Credential { .. })));
+    }
+
+    /// Saves reply bodies from the private cluster as fixtures. `just fixtures` runs this inside
+    /// the cluster's container and copies the files out.
+    #[tokio::test]
+    #[ignore = "needs the private cluster"]
+    async fn record_fixtures() {
+        let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+        let calls = [(
+            "partitions",
+            MessageType::REQUEST_PARTITION_INFO,
+            rpc::partitions::request(slurm.protocol),
+            MessageType::RESPONSE_PARTITION_INFO,
+        )];
+        std::fs::create_dir_all("fixtures").unwrap();
+        for (name, message, request, expected) in calls {
+            let body = slurm.call(message, &request, expected).await.unwrap();
+            std::fs::write(format!("fixtures/{name}.bin"), body).unwrap();
+        }
+    }
+}
