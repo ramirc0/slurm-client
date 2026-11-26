@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::pack::NO_VAL64;
+
 /// A list of trackable resources (TRES) with a count each.
 ///
 /// Slurm writes totals as `cpu=4,mem=16G,gres/gpu:a100=2`. It writes a job's requests as
@@ -116,7 +118,9 @@ impl Tres {
         self.0.is_empty()
     }
 
-    /// Every resource with its count, in order. A request that names no count asks for one.
+    /// Every resource with its count, in order. A request that names no count asks for one. A
+    /// resource that slurmdbd lists as not measured, such as the energy of a job on a cluster
+    /// without energy accounting, is left out.
     ///
     /// # Errors
     ///
@@ -146,7 +150,7 @@ impl Tres {
         }
         self.0
             .split(',')
-            .map(|entry| {
+            .filter_map(|entry| {
                 let (resource, count) = match entry.rsplit_once('=') {
                     Some(split) => split,
                     None => match entry.rsplit_once(':') {
@@ -159,11 +163,14 @@ impl Tres {
                     },
                 };
                 let megabytes = resource == "mem" || resource.starts_with("bb/");
-                let count = scaled(count, megabytes).ok_or_else(|| TresError {
-                    list: self.0.clone(),
-                    entry: entry.to_owned(),
-                })?;
-                Ok(TresCount { resource, count })
+                match scaled(count, megabytes) {
+                    Some(NO_VAL64) => None,
+                    Some(count) => Some(Ok(TresCount { resource, count })),
+                    None => Some(Err(TresError {
+                        list: self.0.clone(),
+                        entry: entry.to_owned(),
+                    })),
+                }
             })
             .collect()
     }
@@ -217,6 +224,10 @@ pub(crate) fn scaled(count: &str, megabytes: bool) -> Option<u64> {
         .all(|byte| byte.is_ascii_digit() || byte == b'.')
     {
         return None;
+    }
+    // A whole number stays exact. A float holds only 53 bits of it.
+    if let (Ok(whole), Ok(power)) = (number.parse::<u64>(), u32::try_from(power)) {
+        return whole.checked_mul(1024_u64.checked_pow(power)?);
     }
     let scaled = (number.parse::<f64>().ok()? * 1024_f64.powi(power)).round();
     #[expect(
@@ -285,6 +296,19 @@ mod tests {
         assert_eq!(counts("cpu=4,gres/gpu:a100=2,license/iop1=1"), expected);
         assert_eq!(counts("gres/gpu:2080"), pairs(&[("gres/gpu", 2080)]));
         assert_eq!(counts("gres/gpu"), pairs(&[("gres/gpu", 1)]));
+    }
+
+    #[test]
+    fn whole_counts_are_exact_and_an_unmeasured_one_is_left_out() {
+        assert_eq!(
+            counts("fs/disk=9007199254740993"),
+            pairs(&[("fs/disk", 9_007_199_254_740_993)])
+        );
+        assert_eq!(
+            counts("1=4,3=18446744073709551614,4=1"),
+            pairs(&[("1", 4), ("4", 1)])
+        );
+        assert!(Tres::from("fs/disk=18014398509481984K").counts().is_err());
     }
 
     #[test]
