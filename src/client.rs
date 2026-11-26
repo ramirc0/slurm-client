@@ -1169,5 +1169,124 @@ mod tests {
             let body = accounting.call(message, &request, expected).await.unwrap();
             std::fs::write(format!("fixtures/{name}.bin"), body).unwrap();
         }
+
+        // The requests of Slurm's own commands, which the encoders must match byte for byte. The
+        // commands that end a job come last.
+        let update = MessageType::REQUEST_UPDATE_JOB;
+        let commands: [(&str, MessageType, &[&str]); 8] = [
+            ("hold", update, &["scontrol", "hold", "4"]),
+            ("release", update, &["scontrol", "release", "4"]),
+            (
+                "update",
+                update,
+                &[
+                    "scontrol",
+                    "update",
+                    "JobId=4",
+                    "JobName=renamed",
+                    "Partition=long",
+                    "TimeLimit=10",
+                    "Nice=7",
+                    "Priority=5000",
+                    "Account=lab",
+                    "QOS=normal",
+                    "Comment=moved",
+                    "StartTime=2030-01-01T00:00:00",
+                ],
+            ),
+            (
+                "suspend",
+                MessageType::REQUEST_SUSPEND,
+                &["scontrol", "suspend", "1"],
+            ),
+            (
+                "resume",
+                MessageType::REQUEST_SUSPEND,
+                &["scontrol", "resume", "1"],
+            ),
+            (
+                "signal",
+                MessageType::REQUEST_KILL_JOB,
+                &["scancel", "--signal=CONT", "1"],
+            ),
+            ("cancel", MessageType::REQUEST_KILL_JOB, &["scancel", "5"]),
+            (
+                "requeue",
+                MessageType::REQUEST_JOB_REQUEUE,
+                &["scontrol", "requeue", "1"],
+            ),
+        ];
+        std::fs::create_dir_all("fixtures/requests").unwrap();
+        for (name, message, command) in commands {
+            let controller = &slurm.config.controllers[0];
+            match request_of(command, message, controller).await {
+                Some(body) => {
+                    std::fs::write(format!("fixtures/requests/{name}.bin"), body).unwrap();
+                }
+                None => println!("{command:?} sent no {message}"),
+            }
+        }
+    }
+
+    async fn read_frame(stream: &mut tokio::net::TcpStream) -> Vec<u8> {
+        let len = stream.read_u32().await.unwrap() as usize;
+        let mut frame = vec![0; len];
+        stream.read_exact(&mut frame).await.unwrap();
+        frame
+    }
+
+    async fn write_frame(stream: &mut tokio::net::TcpStream, frame: &[u8]) {
+        stream
+            .write_u32(u32::try_from(frame.len()).unwrap())
+            .await
+            .unwrap();
+        stream.write_all(frame).await.unwrap();
+    }
+
+    /// Runs one of Slurm's commands through a proxy in front of the controller, and returns the
+    /// body of the request of type `message` that the command sent, if it sent one.
+    async fn request_of(
+        command: &[&str],
+        message: MessageType,
+        controller: &str,
+    ) -> Option<Vec<u8>> {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let conf = std::fs::read_to_string("/etc/slurm/slurm.conf").unwrap();
+        let conf = conf.replace("SlurmctldHost=cluster", "SlurmctldHost=cluster(127.0.0.1)");
+        let path = format!("proxied-{port}.conf");
+        std::fs::write(&path, format!("{conf}\nSlurmctldPort={port}\n")).unwrap();
+
+        let sent = Arc::new(std::sync::Mutex::new(None));
+        let seen = sent.clone();
+        let controller = controller.to_owned();
+        let proxy = tokio::spawn(async move {
+            loop {
+                let (mut client, _) = listener.accept().await.unwrap();
+                let request = read_frame(&mut client).await;
+                // The header opens with the version, the flags, the type and the body's length.
+                if MessageType(u16::from_be_bytes([request[4], request[5]])) == message {
+                    let len = u32::from_be_bytes(request[6..10].try_into().unwrap()) as usize;
+                    *seen.lock().unwrap() = Some(request[request.len() - len..].to_vec());
+                }
+                let mut server = tokio::net::TcpStream::connect(&controller).await.unwrap();
+                write_frame(&mut server, &request).await;
+                let reply = read_frame(&mut server).await;
+                write_frame(&mut client, &reply).await;
+            }
+        });
+        let command: Vec<String> = command.iter().map(|&word| word.to_owned()).collect();
+        let conf = std::env::current_dir().unwrap().join(&path);
+        tokio::task::spawn_blocking(move || {
+            std::process::Command::new(&command[0])
+                .args(&command[1..])
+                .env("SLURM_CONF", conf)
+                .status()
+                .unwrap()
+        })
+        .await
+        .unwrap();
+        proxy.abort();
+        sent.lock().unwrap().take()
     }
 }

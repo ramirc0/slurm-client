@@ -8,7 +8,7 @@ A Rust client for the Slurm workload manager that speaks Slurm's own RPC protoco
 
 Each call returns typed records that hold every field Slurm sends. Unset values are `None`, and Slurm's "infinite" is `Limit::Unlimited`.
 
-The client speaks two versions of the protocol. Slurm 25.11's serves controllers from 25.11 on, and Slurm 23.11's serves those from 23.11 through 25.05. `Client::connect` tries the newer one first. A field that only one version sends is `None` or empty under the other. It reads partitions, nodes, jobs, job steps, reservations and licenses. It also reads job priorities, fair-share data, the controller's statistics and the cluster configuration. From slurmdbd it reads the trackable resources, the associations with their limits, and the accounting records of jobs with their steps.
+The client speaks two versions of the protocol. Slurm 25.11's serves controllers from 25.11 on, and Slurm 23.11's serves those from 23.11 through 25.05. `Client::connect` tries the newer one first. A field that only one version sends is `None` or empty under the other. It reads partitions, nodes, jobs, job steps, reservations and licenses. It also reads job priorities, fair-share data, the controller's statistics and the cluster configuration. From slurmdbd it reads the trackable resources, the associations with their limits, and the accounting records of jobs with their steps. It also acts on jobs: cancel, signal, hold, release, requeue, suspend, resume and update.
 
 ## Getting Started
 
@@ -54,19 +54,35 @@ for job in accounting.jobs(&JobQuery::since(a_week_ago).account("zlab")).await? 
 }
 ```
 
-Tests come in four sets.
+Job calls send what `scancel` and `scontrol` send. The controller decides who may do what.
+
+```rust
+use std::time::Duration;
+
+use slurm_client::{JobId, JobUpdate, Limit};
+
+let job = JobId(4242);
+slurm.hold(job).await?;
+let shorter = JobUpdate::default().time_limit(Limit::Finite(Duration::from_secs(1800)));
+slurm.update(job, &shorter).await?;
+slurm.release(job).await?;
+slurm.cancel(job).await?;
+```
+
+Tests come in five sets.
 
 ```
 just check                # format, lint, docs, unit tests
 just cluster-check        # tests inside a private one-node cluster in Docker
+just cluster-control-check  # job control, in a private cluster of its own
 just live-check           # read-only comparison against this host's cluster
 just cluster-live-check   # the same comparison inside the private cluster
-just anchors-check        # both cluster recipes, for Slurm 23.11 and 25.11
+just anchors-check        # the three cluster recipes, for Slurm 23.11 and 25.11
 ```
 
 The cluster recipes take a Slurm tag, such as `just cluster-check slurm-25-11-9-1`.
 
-`just fixtures` records reply bodies from the private cluster into `tests/fixtures/23.11`. `just fixtures slurm-25-11-9-1 25.11` records the other version's.
+`just fixtures` records reply bodies from the private cluster into `tests/fixtures/23.11`. `just fixtures slurm-25-11-9-1 25.11` records the other version's. It also records, under `requests/`, what `scontrol` and `scancel` send for each job call, and the encoders are tested against those bytes.
 
 ## Help
 

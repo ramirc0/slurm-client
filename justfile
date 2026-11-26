@@ -45,14 +45,19 @@ with-cluster tag +command: (cluster-image tag)
 # Run the tests that need the private cluster, inside a fresh one.
 cluster-check tag="slurm-23-11-4-1": (with-cluster tag "cargo test --test cluster -- --ignored")
 
+# Run the tests that change the private cluster's jobs, inside a fresh one.
+cluster-control-check tag="slurm-23-11-4-1": (with-cluster tag "cargo test --test control -- --ignored")
+
 # Run the comparisons with Slurm's own commands inside a fresh private cluster.
 cluster-live-check tag="slurm-23-11-4-1": (with-cluster tag "cargo test --test live -- --ignored")
 
 # Run the private-cluster tests and comparisons for every anchor version.
 anchors-check:
     just cluster-check slurm-23-11-4-1
+    just cluster-control-check slurm-23-11-4-1
     just cluster-live-check slurm-23-11-4-1
     just cluster-check slurm-25-11-9-1
+    just cluster-control-check slurm-25-11-9-1
     just cluster-live-check slurm-25-11-9-1
 
 # Record reply bodies from a fresh private cluster into tests/fixtures/<release>.

@@ -102,6 +102,59 @@ pub(crate) fn array_errors(
 mod tests {
     use super::*;
 
+    /// The request that one of Slurm's commands sent on the private cluster of each anchor.
+    macro_rules! sent {
+        ($name:literal) => {
+            [
+                (
+                    Protocol::V23_11,
+                    &include_bytes!(concat!(
+                        "../../tests/fixtures/23.11/requests/",
+                        $name,
+                        ".bin"
+                    ))[..],
+                ),
+                (
+                    Protocol::V25_11,
+                    &include_bytes!(concat!(
+                        "../../tests/fixtures/25.11/requests/",
+                        $name,
+                        ".bin"
+                    ))[..],
+                ),
+            ]
+        };
+    }
+
+    #[test]
+    fn requests_match_scancels_and_scontrols_byte_for_byte() {
+        const SIGKILL: u16 = 9;
+        const SIGCONT: u16 = 18;
+        for (protocol, cancel) in sent!("cancel") {
+            assert_eq!(kill_request("5", SIGKILL, protocol), cancel, "{protocol:?}");
+        }
+        for (protocol, signal) in sent!("signal") {
+            assert_eq!(kill_request("1", SIGCONT, protocol), signal, "{protocol:?}");
+        }
+        for (protocol, suspend) in sent!("suspend") {
+            assert_eq!(
+                suspend_request("1", SUSPEND, protocol),
+                suspend,
+                "{protocol:?}"
+            );
+        }
+        for (protocol, resume) in sent!("resume") {
+            assert_eq!(
+                suspend_request("1", RESUME, protocol),
+                resume,
+                "{protocol:?}"
+            );
+        }
+        for (protocol, requeue) in sent!("requeue") {
+            assert_eq!(requeue_request("1", protocol), requeue, "{protocol:?}");
+        }
+    }
+
     #[test]
     fn array_errors_keep_only_the_entries_that_failed() {
         let mut body = Pack::default();

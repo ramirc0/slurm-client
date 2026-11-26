@@ -218,3 +218,89 @@ pub(crate) fn encode(job: &JobDescription, protocol: Protocol) -> Vec<u8> {
     }
     b.into_bytes()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The request that scontrol sent on the private cluster of each anchor.
+    macro_rules! sent {
+        ($name:literal) => {
+            [
+                (
+                    Protocol::V23_11,
+                    &include_bytes!(concat!(
+                        "../../tests/fixtures/23.11/requests/",
+                        $name,
+                        ".bin"
+                    ))[..],
+                ),
+                (
+                    Protocol::V25_11,
+                    &include_bytes!(concat!(
+                        "../../tests/fixtures/25.11/requests/",
+                        $name,
+                        ".bin"
+                    ))[..],
+                ),
+            ]
+        };
+    }
+
+    /// Where two byte strings first differ, for a failure that names the field to look at.
+    fn first_difference(ours: &[u8], theirs: &[u8]) -> Option<usize> {
+        ours.iter()
+            .zip(theirs)
+            .position(|(ours, theirs)| ours != theirs)
+            .or((ours.len() != theirs.len()).then_some(ours.len().min(theirs.len())))
+    }
+
+    fn job_4() -> JobDescription {
+        JobDescription {
+            job_id_str: Some("4".into()),
+            ..JobDescription::default()
+        }
+    }
+
+    #[test]
+    fn a_hold_and_a_release_match_scontrols_byte_for_byte() {
+        let held = JobDescription {
+            priority: Some(Limit::Finite(0)),
+            alloc_sid: Some(0),
+            ..job_4()
+        };
+        for (protocol, hold) in sent!("hold") {
+            let ours = encode(&held, protocol);
+            assert_eq!(first_difference(&ours, hold), None, "{protocol:?}");
+        }
+        let released = JobDescription {
+            priority: Some(Limit::Unlimited),
+            ..job_4()
+        };
+        for (protocol, release) in sent!("release") {
+            let ours = encode(&released, protocol);
+            assert_eq!(first_difference(&ours, release), None, "{protocol:?}");
+        }
+    }
+
+    #[test]
+    fn an_update_of_every_setting_matches_scontrols_byte_for_byte() {
+        let new_year_2030 = SystemTime::UNIX_EPOCH + Duration::from_hours(525_960);
+        let changed = JobDescription {
+            name: Some("renamed".into()),
+            partition: Some("long".into()),
+            time_limit: Some(Limit::Finite(Duration::from_secs(600))),
+            nice: Some(7),
+            priority: Some(Limit::Finite(5000)),
+            account: Some("lab".into()),
+            qos: Some("normal".into()),
+            comment: Some("moved".into()),
+            begin_time: Some(new_year_2030),
+            ..job_4()
+        };
+        for (protocol, update) in sent!("update") {
+            let ours = encode(&changed, protocol);
+            assert_eq!(first_difference(&ours, update), None, "{protocol:?}");
+        }
+    }
+}
