@@ -8,6 +8,8 @@
 //! | --- | --- | --- |
 //! | [`capacity`] | Free cores, memory and GPUs in each partition | `sinfo` |
 //! | [`submit_and_wait`] | Submit a batch job, wait for it and report its result | `sbatch --wait` |
+//! | [`waiting`] | Explain why a job waits: reason, priority factors, rank and fair share | `squeue --start`, `sprio`, `sshare` |
 
 pub mod capacity;
 pub mod submit_and_wait;
+pub mod waiting;
