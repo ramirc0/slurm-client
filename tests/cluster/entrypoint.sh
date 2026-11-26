@@ -29,6 +29,8 @@ until_ok sacctmgr -n show cluster
 sacctmgr -i add cluster test >/dev/null
 sacctmgr -i add account lab >/dev/null
 sacctmgr -i add user alice bob account=lab >/dev/null
+sacctmgr -i modify account lab set GrpTRES=cpu=8 GrpJobs=6 MaxWall=1-00:00:00 >/dev/null
+sacctmgr -i modify user alice set MaxJobs=4 MaxTRESPerJob=cpu=4 >/dev/null
 
 slurmctld
 slurmd

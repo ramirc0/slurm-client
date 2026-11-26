@@ -8,6 +8,7 @@ use tokio::net::TcpStream;
 
 use super::{Client, credential};
 use crate::accounting::{JobQuery, JobRecord};
+use crate::association::Association;
 use crate::error::{DecodeError, Error, ReturnCode};
 use crate::frame::{self, MAX_LEN};
 use crate::message::MessageType;
@@ -237,6 +238,35 @@ impl Accounting {
             &request,
             MessageType::DBD_GOT_JOBS,
             rpc::accounting::jobs,
+        )
+        .await
+    }
+
+    /// Every association on this cluster that the caller may see: each account, and each user in
+    /// an account, with its limits. `sacctmgr show associations` lists the same.
+    ///
+    /// # Errors
+    ///
+    /// Fails when slurmdbd does not answer, it refuses, or its reply does not decode.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+    /// let mut accounting = slurm.accounting().await?;
+    /// let associations = accounting.associations().await?;
+    /// let users = associations.iter().filter(|association| association.user.is_some());
+    /// println!("{} users may submit jobs", users.count());
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn associations(&mut self) -> Result<Vec<Association>, Error> {
+        let request = rpc::accounting::associations_request(self.cluster.as_deref(), self.protocol);
+        self.list(
+            MessageType::DBD_GET_ASSOCS,
+            &request,
+            MessageType::DBD_GOT_ASSOCS,
+            rpc::accounting::associations,
         )
         .await
     }

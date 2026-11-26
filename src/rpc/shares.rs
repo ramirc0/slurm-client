@@ -9,6 +9,14 @@ use crate::share::{AssociationShares, RawShares, Shares, TresShares};
 /// Slurm's `SLURMDB_FS_USE_PARENT`.
 const USE_PARENT: u32 = 0x7fff_ffff;
 
+pub(super) fn raw_shares(shares_raw: u32) -> Option<RawShares> {
+    match shares_raw {
+        NO_VAL => None,
+        USE_PARENT => Some(RawShares::Parent),
+        count => Some(RawShares::Count(count)),
+    }
+}
+
 /// A request for every account and every user. A null list matches all.
 pub(crate) fn request(_protocol: Protocol) -> Vec<u8> {
     let mut body = Pack::default();
@@ -86,11 +94,7 @@ fn association(
         parent,
         partition,
         is_user: user != 0,
-        raw_shares: match shares_raw {
-            NO_VAL => None,
-            USE_PARENT => Some(RawShares::Parent),
-            count => Some(RawShares::Count(count)),
-        },
+        raw_shares: raw_shares(shares_raw),
         normalized_shares: set(shares_norm),
         raw_usage: usage_raw,
         normalized_usage: set(usage_norm),

@@ -8,9 +8,9 @@ use std::time::Duration;
 
 use serde_json::Value;
 use slurm_client::{
-    Client, Config, ExitCode, Job, JobBaseState, JobId, JobQuery, JobRecord, JobRecordFlags, Limit,
-    Memory, NodeBaseState, NodeState, Oversubscribe, Partition, PartitionFlags, PartitionState,
-    Priority, RawShares, Step, StepRecord, Tres, Uid,
+    Association, Client, Config, ExitCode, Job, JobBaseState, JobId, JobQuery, JobRecord,
+    JobRecordFlags, Limit, Memory, NodeBaseState, NodeState, Oversubscribe, Partition,
+    PartitionFlags, PartitionState, Priority, RawShares, Step, StepRecord, Tres, Uid,
 };
 
 /// The JSON a Slurm command prints.
@@ -1656,6 +1656,159 @@ fn assert_step_matches_sacct(step: &StepRecord, shown: &Value) {
             tres_pairs(ours.as_ref()),
             shown_tres_pairs(&requested[key]),
             "{id} {key}"
+        );
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs a live slurmdbd"]
+async fn associations_match_sacctmgr() {
+    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let mut accounting = slurm.accounting().await.unwrap();
+    let associations = accounting.associations().await.unwrap();
+    let shown = json("sacctmgr", &["--json", "show", "associations"]);
+    let shown = shown["associations"].as_array().unwrap();
+    assert_eq!(associations.len(), shown.len());
+    for shown in shown {
+        let association = associations
+            .iter()
+            .find(|association| shown["id"]["id"] == association.id)
+            .unwrap_or_else(|| panic!("no association {}", shown["id"]));
+        assert_matches_sacctmgr(association, shown);
+    }
+}
+
+fn assert_matches_sacctmgr(association: &Association, shown: &Value) {
+    let id = association.id;
+    assert_eq!(text(association.account.as_ref()), shown["account"], "{id}");
+    assert_eq!(text(association.cluster.as_ref()), shown["cluster"], "{id}");
+    assert_eq!(text(association.comment.as_ref()), shown["comment"], "{id}");
+    assert_eq!(text(association.user.as_ref()), shown["user"], "{id}");
+    assert_eq!(
+        text(association.partition.as_ref()),
+        shown["partition"],
+        "{id}"
+    );
+    assert_eq!(
+        text(association.parent_account.as_ref()),
+        shown["parent_account"],
+        "{id}"
+    );
+    assert_eq!(text(association.lineage.as_ref()), shown["lineage"], "{id}");
+    // For an account the field is unset, which sacctmgr prints as true.
+    if association.user.is_some() {
+        assert_eq!(association.is_default, shown["is_default"], "{id}");
+    }
+    assert_eq!(
+        association.flags.iter().count(),
+        shown["flags"].as_array().unwrap().len(),
+        "{id}"
+    );
+    assert_eq!(
+        association.default_qos_id.is_some(),
+        shown["default"]["qos"] != "",
+        "{id}"
+    );
+    assert_eq!(
+        association.qos_ids.len(),
+        shown["qos"].as_array().unwrap().len(),
+        "{id}"
+    );
+    let shares = match association.raw_shares {
+        Some(RawShares::Count(count)) => count,
+        Some(RawShares::Parent) => 0x7fff_ffff,
+        None => panic!("association {id} has no shares"),
+    };
+    assert_eq!(shares, shown["shares_raw"], "{id}");
+    assert_eq!(
+        association.priority.map(u64::from),
+        limit(&shown["priority"]).and_then(Limit::finite),
+        "{id}"
+    );
+
+    let max = &shown["max"];
+    let jobs = &max["jobs"];
+    let count = |limit: Option<Limit<u32>>| limit.map(|limit| limit.map(u64::from));
+    for (ours, shown, what) in [
+        (association.group_jobs, &jobs["per"]["count"], "GrpJobs"),
+        (
+            association.group_jobs_accruing,
+            &jobs["per"]["accruing"],
+            "GrpJobsAccrue",
+        ),
+        (
+            association.group_submitted_jobs,
+            &jobs["per"]["submitted"],
+            "GrpSubmitJobs",
+        ),
+        (association.max_jobs, &jobs["active"], "MaxJobs"),
+        (
+            association.max_jobs_accruing,
+            &jobs["accruing"],
+            "MaxJobsAccrue",
+        ),
+        (
+            association.max_submitted_jobs,
+            &jobs["total"],
+            "MaxSubmitJobs",
+        ),
+        (
+            association.min_priority_threshold,
+            &shown["min"]["priority_threshold"],
+            "MinPrioThreshold",
+        ),
+    ] {
+        assert_eq!(count(ours), limit(shown), "{id} {what}");
+    }
+    assert_eq!(
+        minutes(association.group_wall),
+        limit(&max["per"]["account"]["wall_clock"]),
+        "{id}"
+    );
+    assert_eq!(
+        minutes(association.max_wall_per_job),
+        limit(&jobs["per"]["wall_clock"]),
+        "{id}"
+    );
+
+    let tres = &max["tres"];
+    for (ours, shown, what) in [
+        (&association.group_tres, &tres["total"], "GrpTRES"),
+        (
+            &association.group_tres_minutes,
+            &tres["group"]["minutes"],
+            "GrpTRESMins",
+        ),
+        (
+            &association.group_tres_running_minutes,
+            &tres["group"]["active"],
+            "GrpTRESRunMins",
+        ),
+        (
+            &association.max_tres_per_job,
+            &tres["per"]["job"],
+            "MaxTRESPerJob",
+        ),
+        (
+            &association.max_tres_per_node,
+            &tres["per"]["node"],
+            "MaxTRESPerNode",
+        ),
+        (
+            &association.max_tres_minutes_per_job,
+            &tres["minutes"]["per"]["job"],
+            "MaxTRESMinsPerJob",
+        ),
+        (
+            &association.max_tres_running_minutes,
+            &tres["minutes"]["total"],
+            "MaxTRESRunMins",
+        ),
+    ] {
+        assert_eq!(
+            tres_pairs(ours.as_ref()),
+            shown_tres_pairs(shown),
+            "{id} {what}"
         );
     }
 }

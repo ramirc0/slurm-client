@@ -3,8 +3,10 @@
 use std::time::{Duration, SystemTime};
 
 use super::jobs::{array_tasks, exit_code, minutes, nonzero, seconds, state};
+use super::shares::raw_shares;
 use super::steps::step_id_of;
 use crate::accounting::{JobQuery, JobRecord, JobRecordFlags, StepRecord, StepUsage, TresUsage};
+use crate::association::{Association, AssociationFlags};
 use crate::error::{DecodeError, ReturnCode};
 use crate::job::{JobBaseState, JobId, StateReason};
 use crate::listing::instant;
@@ -203,6 +205,130 @@ fn requester(requid: u32) -> Option<Uid> {
 
 fn cpu_time(sec: u64, usec: u64) -> Duration {
     Duration::from_secs(sec).saturating_add(Duration::from_micros(usec))
+}
+
+/// A `slurmdb_assoc_cond_t` for every association on `cluster`, or on every cluster without one,
+/// as `slurmdb_pack_assoc_cond` writes it. Each record comes with the limits it inherits and
+/// without usage.
+pub(crate) fn associations_request(cluster: Option<&str>, _protocol: Protocol) -> Vec<u8> {
+    let none: &[&str] = &[];
+    let mut body = Pack::default();
+    str_list(&mut body, none); // acct_list
+    str_list(&mut body, cluster.as_slice());
+    str_list(&mut body, none); // def_qos_id_list
+    str_list(&mut body, none); // format_list
+    str_list(&mut body, none); // id_list
+    body.u16(0); // only_defs
+    str_list(&mut body, none); // partition_list
+    str_list(&mut body, none); // parent_acct_list
+    str_list(&mut body, none); // qos_list
+    body.time(0); // usage_end
+    body.time(0); // usage_start
+    str_list(&mut body, none); // user_list
+    body.u16(0); // with_usage
+    body.u16(0); // with_deleted
+    body.u16(0); // with_raw_qos
+    body.u16(0); // with_sub_accts
+    body.u16(0); // without_parent_info
+    body.u16(0); // without_parent_limits
+    body.into_bytes()
+}
+
+/// Decodes a `DBD_GOT_ASSOCS` body: a list of `slurmdb_assoc_rec_t` and a return code.
+pub(crate) fn associations(body: &[u8], protocol: Protocol) -> Listed<Association> {
+    let u = &mut Unpack::new(body);
+    let my_list = u.list(|u| association(u, protocol))?;
+    let return_code = u.u32()?;
+    u.finish()?;
+    Ok((my_list, ReturnCode(return_code)))
+}
+
+/// `slurmdb_unpack_accounting_rec`. The request asks for no usage, so slurmdbd sends none, and
+/// what a record would hold is read past.
+fn usage_record(u: &mut Unpack) -> Result<(), DecodeError> {
+    let _alloc_secs = u.u64()?;
+    let _tres_alloc_secs = u.u64()?;
+    let _tres_count = u.u64()?;
+    let _tres_id = u.u32()?;
+    let _tres_name = u.str()?;
+    let _tres_type = u.str()?;
+    let _id = u.u32()?;
+    let _period_start = u.time()?;
+    Ok(())
+}
+
+/// `slurmdb_unpack_assoc_rec_members`.
+#[expect(clippy::similar_names, reason = "the walk keeps Slurm's field names")]
+fn association(u: &mut Unpack, _protocol: Protocol) -> Result<Association, DecodeError> {
+    let _accounting_list = u.list(usage_record)?;
+    let acct = text(u)?;
+    let cluster = text(u)?;
+    let comment = text(u)?;
+    let def_qos_id = u.u32()?;
+    let flags = u.u16()?;
+    let shares_raw = u.u32()?;
+    let grp_tres_mins = text(u)?;
+    let grp_tres_run_mins = text(u)?;
+    let grp_tres = text(u)?;
+    let grp_jobs = u.limit_u32()?;
+    let grp_jobs_accrue = u.limit_u32()?;
+    let grp_submit_jobs = u.limit_u32()?;
+    let grp_wall = u.limit_u32()?;
+    let id = u.u32()?;
+    let is_def = u.u16()?;
+    let lineage = text(u)?;
+    let max_tres_mins_pj = text(u)?;
+    let max_tres_run_mins = text(u)?;
+    let max_tres_pj = text(u)?;
+    let max_tres_pn = text(u)?;
+    let max_jobs = u.limit_u32()?;
+    let max_jobs_accrue = u.limit_u32()?;
+    let min_prio_thresh = u.limit_u32()?;
+    let max_submit_jobs = u.limit_u32()?;
+    let max_wall_pj = u.limit_u32()?;
+    let parent_acct = text(u)?;
+    let parent_id = u.u32()?;
+    let partition = text(u)?;
+    let priority = u.u32()?;
+    let qos_list = u.list(|u| Ok(u.str()?.unwrap_or_default()))?;
+    let uid = u.u32()?;
+    let user = text(u)?;
+
+    let set = |value: u32| nonzero(value).filter(|&value| value < NO_VAL);
+    Ok(Association {
+        id,
+        cluster,
+        account: acct,
+        user,
+        user_id: set(uid).map(Uid),
+        partition,
+        parent_account: parent_acct,
+        parent_id: set(parent_id),
+        lineage,
+        comment,
+        is_default: is_def == 1,
+        flags: AssociationFlags::from_bits_retain(flags),
+        raw_shares: raw_shares(shares_raw),
+        priority: Some(priority).filter(|&priority| priority < NO_VAL),
+        default_qos_id: set(def_qos_id),
+        qos_ids: qos_list.iter().filter_map(|id| id.parse().ok()).collect(),
+        group_tres: grp_tres.map(Tres::from),
+        group_tres_minutes: grp_tres_mins.map(Tres::from),
+        group_tres_running_minutes: grp_tres_run_mins.map(Tres::from),
+        group_jobs: grp_jobs,
+        group_jobs_accruing: grp_jobs_accrue,
+        group_submitted_jobs: grp_submit_jobs,
+        group_wall: grp_wall.map(|limit| limit.map(minutes)),
+        max_tres_per_job: max_tres_pj.map(Tres::from),
+        max_tres_per_node: max_tres_pn.map(Tres::from),
+        max_tres_minutes_per_job: max_tres_mins_pj.map(Tres::from),
+        max_tres_running_minutes: max_tres_run_mins.map(Tres::from),
+        max_jobs,
+        max_jobs_accruing: max_jobs_accrue,
+        max_submitted_jobs: max_submit_jobs,
+        max_wall_per_job: max_wall_pj.map(|limit| limit.map(minutes)),
+        min_priority_threshold: min_prio_thresh,
+    })
 }
 
 /// A string, with an empty one as `None`. slurmdbd sends an unset database column as an empty
@@ -491,6 +617,58 @@ mod tests {
         for len in 0..JOBS.len() {
             assert!(jobs(&JOBS[..len], Protocol::V23_11).is_err(), "{len}");
         }
+    }
+
+    const ASSOCIATIONS: &[u8] =
+        include_bytes!("../../tests/fixtures/23.11/accounting-associations.bin");
+
+    #[test]
+    fn decodes_the_private_clusters_associations() {
+        insta::assert_debug_snapshot!(associations(ASSOCIATIONS, Protocol::V23_11).unwrap());
+    }
+
+    #[test]
+    fn a_cut_associations_reply_fails_without_panicking() {
+        for len in 0..ASSOCIATIONS.len() {
+            let cut = associations(&ASSOCIATIONS[..len], Protocol::V23_11);
+            assert!(cut.is_err(), "{len}");
+        }
+    }
+
+    #[test]
+    fn an_association_with_usage_records_decodes() {
+        let (all, _) = associations(ASSOCIATIONS, Protocol::V23_11).unwrap();
+        // The first record, with its null usage list replaced by a list of one.
+        let mut body = Pack::default();
+        body.u32(1).u32(1);
+        body.u64(60).u64(0).u64(4).u32(1).str(None).str(Some("cpu"));
+        body.u32(7).time(1_794_000_000);
+        let rest = association_len(ASSOCIATIONS);
+        body.raw(&ASSOCIATIONS[8..rest]).u32(0);
+        let (with_usage, _) = associations(&body.into_bytes(), Protocol::V23_11).unwrap();
+        assert_eq!(with_usage, all[..1]);
+    }
+
+    /// Where the first association of a reply ends.
+    fn association_len(body: &[u8]) -> usize {
+        let u = &mut Unpack::new(body);
+        assert!(u.u32().unwrap() > 0);
+        association(u, Protocol::V23_11).unwrap();
+        u.offset()
+    }
+
+    #[test]
+    fn the_associations_request_names_the_cluster_and_asks_for_no_usage() {
+        let mut expected = Pack::default();
+        expected.u32(NO_VAL).u32(1).str(Some("test"));
+        expected.u32(NO_VAL).u32(NO_VAL).u32(NO_VAL).u16(0);
+        expected.u32(NO_VAL).u32(NO_VAL).u32(NO_VAL);
+        expected.time(0).time(0).u32(NO_VAL);
+        expected.u16(0).u16(0).u16(0).u16(0).u16(0).u16(0);
+        assert_eq!(
+            associations_request(Some("test"), Protocol::V23_11),
+            expected.into_bytes()
+        );
     }
 
     fn at(seconds: u64) -> SystemTime {

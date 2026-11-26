@@ -5,7 +5,7 @@ expression: "decode(FIXTURE, Protocol::V23_11).unwrap()"
 Configuration {
     updated: Some(
         SystemTime {
-            tv_sec: 1795679367,
+            tv_sec: 1795680110,
             tv_nsec: 0,
         },
     ),
@@ -41,7 +41,7 @@ Configuration {
     batch_start_timeout: 10s,
     boot_time: Some(
         SystemTime {
-            tv_sec: 1795679355,
+            tv_sec: 1795680096,
             tv_nsec: 0,
         },
     ),

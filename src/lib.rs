@@ -20,6 +20,7 @@
 //! ```
 
 mod accounting;
+mod association;
 mod auth;
 mod client;
 mod conf;
@@ -48,6 +49,7 @@ mod tres;
 mod user;
 
 pub use accounting::{JobQuery, JobRecord, JobRecordFlags, StepRecord, StepUsage, TresUsage};
+pub use association::{Association, AssociationFlags};
 pub use auth::Auth;
 pub use client::{Accounting, Client, Config};
 pub use configuration::{Configuration, PluginSettings};

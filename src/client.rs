@@ -871,6 +871,15 @@ mod tests {
                 MessageType::DBD_GOT_TRES,
             ),
             (
+                "accounting-associations",
+                MessageType::DBD_GET_ASSOCS,
+                rpc::accounting::associations_request(
+                    slurm.config.cluster.as_deref(),
+                    slurm.protocol,
+                ),
+                MessageType::DBD_GOT_ASSOCS,
+            ),
+            (
                 "accounting-jobs",
                 MessageType::DBD_GET_JOBS_COND,
                 rpc::accounting::jobs_request(

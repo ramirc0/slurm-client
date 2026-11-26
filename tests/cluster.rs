@@ -425,3 +425,71 @@ async fn slurmdbd_holds_the_jobs_and_their_steps() {
     assert!(earlier.iter().any(|job| job.id == jobs[0].id));
     assert!(earlier.iter().all(|job| job.id != finished.id));
 }
+
+#[tokio::test]
+#[ignore = "needs the private cluster"]
+async fn associations_follow_the_account_tree_with_their_limits() {
+    let slurm = slurm().await;
+    let associations = slurm
+        .accounting()
+        .await
+        .unwrap()
+        .associations()
+        .await
+        .unwrap();
+    let named: Vec<(Option<&str>, Option<&str>)> = associations
+        .iter()
+        .map(|association| (association.account.as_deref(), association.user.as_deref()))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            (Some("root"), None),
+            (Some("root"), Some("root")),
+            (Some("lab"), None),
+            (Some("lab"), Some("alice")),
+            (Some("lab"), Some("bob")),
+        ]
+    );
+    assert!(
+        associations
+            .iter()
+            .all(|a| a.cluster.as_deref() == Some("test"))
+    );
+
+    let [root, _, lab, alice, bob] = associations.as_slice() else {
+        unreachable!("five associations");
+    };
+    assert_eq!(lab.parent_account.as_deref(), Some("root"));
+    assert_eq!(lab.parent_id, Some(root.id));
+    assert_eq!(
+        lab.group_tres.as_ref().unwrap().count_of("1").unwrap(),
+        Some(8)
+    );
+    assert_eq!(lab.group_jobs, Some(Limit::Finite(6)));
+    let a_day = Some(Limit::Finite(Duration::from_hours(24)));
+    assert_eq!(lab.max_wall_per_job, a_day);
+    assert_eq!(root.group_jobs, Some(Limit::Unlimited));
+    assert_eq!(root.max_wall_per_job, Some(Limit::Unlimited));
+
+    assert_eq!(alice.parent_id, Some(lab.id));
+    assert_eq!(alice.lineage.as_deref(), Some("/lab/0-alice/"));
+    assert!(alice.is_default && !lab.is_default);
+    assert_eq!(alice.raw_shares, Some(RawShares::Count(1)));
+    assert_eq!(alice.max_jobs, Some(Limit::Finite(4)));
+    assert_eq!(
+        alice
+            .max_tres_per_job
+            .as_ref()
+            .unwrap()
+            .count_of("1")
+            .unwrap(),
+        Some(4)
+    );
+    assert_eq!(alice.qos_ids, [1]);
+    // A user inherits the account's per-job limits and not its group limits.
+    assert_eq!(bob.max_wall_per_job, a_day);
+    assert_eq!(bob.max_jobs, Some(Limit::Unlimited));
+    assert_eq!(bob.group_jobs, Some(Limit::Unlimited));
+    assert_eq!(bob.max_tres_per_job, None);
+}
