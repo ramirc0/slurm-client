@@ -18,7 +18,8 @@ use crate::rpc;
 use crate::tres::TresKind;
 
 /// A connection to slurmdbd, which holds what the cluster's jobs used. Each call sends one request
-/// on it and waits for the reply, so calls take `&mut self`.
+/// on it and waits for the reply, so calls take `&mut self`. A call that fails to finish, or is
+/// dropped before it does, closes the connection, and every later call fails.
 ///
 /// # Examples
 ///
@@ -34,7 +35,9 @@ use crate::tres::TresKind;
 /// ```
 #[derive(Debug)]
 pub struct Accounting {
-    stream: TcpStream,
+    /// `None` once a call did not finish. Its reply may still come, and would answer the next
+    /// request.
+    stream: Option<TcpStream>,
     address: String,
     cluster: Option<String>,
     protocol: Protocol,
@@ -94,7 +97,7 @@ impl Client {
                 }
             };
             let accounting = Accounting {
-                stream,
+                stream: Some(stream),
                 address: address.clone(),
                 cluster: self.config.cluster.clone(),
                 protocol: self.protocol,
@@ -164,14 +167,18 @@ impl Accounting {
         let request = request.into_bytes();
         let unreachable =
             |reason: String| Error::Unreachable(vec![format!("{}: {reason}", self.address)]);
+        let mut stream = self.stream.take().ok_or_else(|| {
+            unreachable("the connection closed when a call did not finish".into())
+        })?;
         let round_trip = async {
-            self.stream.write_all(&request).await?;
-            read(&mut self.stream).await
+            stream.write_all(&request).await?;
+            read(&mut stream).await
         };
         let reply = tokio::time::timeout(self.timeout, round_trip)
             .await
             .map_err(|_| unreachable(format!("no reply within {:?}", self.timeout)))?
             .map_err(|error| unreachable(error.to_string()))?;
+        self.stream = Some(stream);
         accepted(&reply, expected).map(<[u8]>::to_vec)
     }
 
@@ -346,7 +353,7 @@ mod tests {
             }
         });
         Accounting {
-            stream: TcpStream::connect(&address).await.unwrap(),
+            stream: Some(TcpStream::connect(&address).await.unwrap()),
             address,
             cluster: None,
             protocol: Protocol::V23_11,

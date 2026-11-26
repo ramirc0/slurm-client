@@ -127,7 +127,7 @@ pub(crate) fn jobs_request(
     let usage_start = query.since.map_or(0, seconds_since_epoch);
     let mut usage_end = query.until.map_or(now, seconds_since_epoch);
     if usage_end == usage_start || usage_end == now {
-        usage_end += 1;
+        usage_end = usage_end.saturating_add(1);
     }
     let mut flags = JOBCOND_FLAG_NO_TRUNC;
     if query.every_attempt {
