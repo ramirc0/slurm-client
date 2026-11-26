@@ -12,9 +12,11 @@
 //! | [`shorten`] | Lower the time limit of your pending jobs so backfill can start them | `scontrol update` |
 //! | [`efficiency`] | Compare the CPU time and memory a job used with what it held | `seff` |
 //! | [`usage`] | Sum core-hours and GPU-hours by user over a window | `sreport` |
+//! | [`exporter`] | Write queue and scheduler metrics for Prometheus on a timer | `sdiag`, `squeue` |
 
 pub mod capacity;
 pub mod efficiency;
+pub mod exporter;
 pub mod shorten;
 pub mod submit_and_wait;
 pub mod usage;

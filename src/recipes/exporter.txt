@@ -1,0 +1,17 @@
+slurm_up 1
+slurm_jobs{state="pending"} 35
+slurm_jobs{state="running"} 1
+slurm_job_cores{state="pending"} 43
+slurm_job_cores{state="running"} 2
+slurm_server_threads 1
+slurm_agent_queue 0
+slurm_dbd_agent_queue 0
+slurm_jobs_submitted_total 62
+slurm_jobs_started_total 3
+slurm_jobs_failed_total 0
+slurm_scheduler_cycles_total 24
+slurm_scheduler_last_cycle_seconds 0.000078
+slurm_scheduler_queue 2
+slurm_backfill_cycles_total 34
+slurm_backfill_last_cycle_seconds 0.000144
+slurm_backfilled_jobs_total 1
