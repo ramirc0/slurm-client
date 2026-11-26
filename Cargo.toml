@@ -1,11 +1,15 @@
 [package]
 name = "slurm-client"
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 description = "A client for Slurm's native RPC protocol, spoken to slurmctld and slurmdbd"
 license = "GPL-2.0-or-later"
-publish = false
+authors = ["Christian Ramirez <christian.ramirez1@umassmed.edu>"]
+repository = "https://github.com/ramirc0/slurm-rs"
+readme = "README.md"
+keywords = ["slurm", "hpc", "scheduler", "cluster", "rpc"]
+categories = ["network-programming", "asynchronous"]
 
 [dependencies]
 bitflags = "2.13.2"

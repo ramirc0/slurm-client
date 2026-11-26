@@ -20,11 +20,8 @@ The client speaks two versions of the protocol. Slurm 25.11's serves controllers
 
 ### Installing
 
-The crate is not on crates.io yet. Depend on it by path.
-
-```toml
-[dependencies]
-slurm-client = { path = "../slurm-rs/main" }
+```
+cargo add slurm-client
 ```
 
 ### Executing program
@@ -108,6 +105,10 @@ A controller logs an error for each protocol version it rejects. A tool that run
 ## Authors
 
 Christian Ramirez
+
+## Version History
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
