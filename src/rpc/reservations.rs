@@ -31,7 +31,7 @@ pub(crate) fn decode(body: &[u8], protocol: Protocol) -> Result<Listing<Reservat
 }
 
 /// `_unpack_reserve_info_members`.
-fn reservation(u: &mut Unpack, _protocol: Protocol) -> Result<Reservation, DecodeError> {
+fn reservation(u: &mut Unpack, protocol: Protocol) -> Result<Reservation, DecodeError> {
     let accounts = u.csv()?;
     let burst_buffer = u.str()?;
     let comment = u.str()?;
@@ -46,11 +46,20 @@ fn reservation(u: &mut Unpack, _protocol: Protocol) -> Result<Reservation, Decod
     let node_list = u.str()?.unwrap_or_default();
     let partition = u.str()?;
     let purge_comp_time = u.u32()?;
-    let resv_watts = u.limit_u32()?;
+    let resv_watts = if protocol >= Protocol::V25_11 {
+        None
+    } else {
+        u.limit_u32()?
+    };
     let start_time = u.opt_time()?;
     let tres_str = u.str()?;
     let users = u.csv()?;
     let groups = u.csv()?;
+    let (qos, allowed_parts) = if protocol >= Protocol::V25_11 {
+        (u.csv()?, u.csv()?)
+    } else {
+        (Vec::new(), Vec::new())
+    };
     let node_inx = u.bitmap()?.unwrap_or_default();
     let core_spec_cnt = u.u32()?;
     let core_spec = u.records(core_spec_cnt, |u| {
@@ -68,6 +77,8 @@ fn reservation(u: &mut Unpack, _protocol: Protocol) -> Result<Reservation, Decod
         accounts,
         users,
         groups,
+        qos,
+        allowed_partitions: allowed_parts,
         burst_buffer,
         comment,
         core_count: core_cnt,
@@ -93,16 +104,26 @@ mod tests {
     use super::*;
 
     const FIXTURE: &[u8] = include_bytes!("../../tests/fixtures/23.11/reservations.bin");
+    const FIXTURE_25_11: &[u8] = include_bytes!("../../tests/fixtures/25.11/reservations.bin");
 
     #[test]
     fn decodes_the_private_clusters_reservation() {
         insta::assert_debug_snapshot!(decode(FIXTURE, Protocol::V23_11).unwrap());
+        insta::assert_debug_snapshot!(
+            "reservations_25_11",
+            decode(FIXTURE_25_11, Protocol::V25_11).unwrap()
+        );
     }
 
     #[test]
     fn a_cut_reply_fails_without_panicking() {
-        for len in 0..FIXTURE.len() {
-            assert!(decode(&FIXTURE[..len], Protocol::V23_11).is_err(), "{len}");
+        for (fixture, protocol) in [
+            (FIXTURE, Protocol::V23_11),
+            (FIXTURE_25_11, Protocol::V25_11),
+        ] {
+            for len in 0..fixture.len() {
+                assert!(decode(&fixture[..len], protocol).is_err(), "{len}");
+            }
         }
     }
 }

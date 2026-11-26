@@ -15,13 +15,23 @@ pub(crate) mod statistics;
 pub(crate) mod steps;
 
 use crate::error::{DecodeError, ReturnCode};
-use crate::pack::Unpack;
+use crate::pack::{Pack, Unpack};
+use crate::protocol::Protocol;
 
 /// Slurm's `SHOW_ALL`, which includes hidden partitions and their nodes and jobs.
 const SHOW_ALL: u16 = 1;
 
 /// Slurm's `SHOW_DETAIL`, which adds the resources in use.
 const SHOW_DETAIL: u16 = 1 << 1;
+
+/// Appends a `slurm_step_id_t` as `pack_step_id` writes it. Since 25.11 it opens with the job's
+/// SLUID, where zero names none.
+fn step_id(body: &mut Pack, protocol: Protocol, job_id: u32, step_id: u32, step_het_comp: u32) {
+    if protocol >= Protocol::V25_11 {
+        body.u64(0);
+    }
+    body.u32(job_id).u32(step_id).u32(step_het_comp);
+}
 
 /// Decodes a `RESPONSE_SLURM_RC` body.
 pub(crate) fn return_code(body: &[u8]) -> Result<ReturnCode, DecodeError> {

@@ -95,7 +95,7 @@ pub struct Node {
     pub alloc_memory: u64,
     /// The trackable resources allocated to jobs, such as `cpu=8,mem=64G,gres/gpu=2`.
     pub alloc_tres: Option<Tres>,
-    /// The allocated resources weighed by the partition's billing weights.
+    /// The allocated resources weighed by the partition's billing weights. Slurm 25.11 sends none.
     pub alloc_tres_weighted: f64,
     /// The node's CPU architecture.
     pub architecture: Option<String>,
@@ -123,14 +123,27 @@ pub struct Node {
     pub reason: Option<String>,
     /// The node's energy use.
     pub energy: Energy,
-    /// What external sensors measure at the node.
+    /// What external sensors measure at the node. Slurm 25.11 sends none.
     pub external_sensors: ExternalSensors,
-    /// The node's power cap in watts.
+    /// The node's power cap in watts. Slurm 25.11 sends none.
     pub power_cap: Option<u32>,
     /// The node's trackable resources, such as `cpu=32,mem=350000M,billing=32,gres/gpu=4`.
     pub tres: Option<Tres>,
     /// The reservation that holds the node.
     pub reservation: Option<String>,
+    /// The state of the node's TLS certificate, as Slurm's `NODE_CERT_*` bits. Slurm 25.11 and
+    /// later.
+    pub certificate_flags: u16,
+    /// When the node's TLS certificate was last renewed. Slurm 25.11 and later.
+    pub certificate_renewed: Option<SystemTime>,
+    /// The cores held back for jobs that use GPUs. Slurm 25.11 and later.
+    pub gpu_cores: Option<String>,
+    /// How many cores are held back for each GPU. Slurm 25.11 and later.
+    pub reserved_cores_per_gpu: u16,
+    /// The node's own `SlurmdParameters`. Slurm 25.11 and later.
+    pub parameters: Option<String>,
+    /// The node's place in each topology. Slurm 25.11 and later.
+    pub topology: Option<String>,
 }
 
 /// A node's state: one base state and any number of flags.
@@ -269,6 +282,8 @@ pub struct Energy {
     pub previous_consumed_energy: u64,
     /// When the node was last polled.
     pub poll_time: Option<SystemTime>,
+    /// When the slurmd that took the readings started. Slurm 25.11 and later.
+    pub slurmd_start_time: Option<SystemTime>,
 }
 
 /// What external sensors measure at a node.

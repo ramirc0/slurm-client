@@ -128,7 +128,7 @@ pub(crate) fn jobs_request(
     query: &JobQuery,
     cluster: Option<&str>,
     now: SystemTime,
-    _protocol: Protocol,
+    protocol: Protocol,
 ) -> Vec<u8> {
     let now = seconds_since_epoch(now);
     let usage_start = query.since.map_or(0, seconds_since_epoch);
@@ -170,12 +170,13 @@ pub(crate) fn jobs_request(
     } else {
         body.u32(u32::try_from(query.jobs.len()).expect("under 4 billion jobs"));
         for job in &query.jobs {
-            // `slurm_pack_selected_step`: the job, then any step, component, task and offset.
-            body.u32(job.0)
-                .u32(NO_VAL)
-                .u32(NO_VAL)
-                .u32(NO_VAL)
-                .u32(NO_VAL);
+            // `slurm_pack_selected_step`: the job with any step and component, then any task and
+            // offset. 25.11 ends with a null bitmap of array tasks.
+            super::step_id(&mut body, protocol, job.0, NO_VAL, NO_VAL);
+            body.u32(NO_VAL).u32(NO_VAL);
+            if protocol >= Protocol::V25_11 {
+                body.u32(NO_VAL);
+            }
         }
     }
     str_list(&mut body, none); // state_list
@@ -210,21 +211,32 @@ fn cpu_time(sec: u64, usec: u64) -> Duration {
 /// A `slurmdb_assoc_cond_t` for every association on `cluster`, or on every cluster without one,
 /// as `slurmdb_pack_assoc_cond` writes it. Each record comes with the limits it inherits and
 /// without usage.
-pub(crate) fn associations_request(cluster: Option<&str>, _protocol: Protocol) -> Vec<u8> {
+pub(crate) fn associations_request(cluster: Option<&str>, protocol: Protocol) -> Vec<u8> {
     let none: &[&str] = &[];
     let mut body = Pack::default();
+    if protocol >= Protocol::V25_11 {
+        body.u8(1); // the condition is not null
+    }
     str_list(&mut body, none); // acct_list
     str_list(&mut body, cluster.as_slice());
     str_list(&mut body, none); // def_qos_id_list
+    if protocol >= Protocol::V25_11 {
+        body.u32(0); // flags, which replace the six switches below
+    }
     str_list(&mut body, none); // format_list
     str_list(&mut body, none); // id_list
-    body.u16(0); // only_defs
+    if protocol < Protocol::V25_11 {
+        body.u16(0); // only_defs
+    }
     str_list(&mut body, none); // partition_list
     str_list(&mut body, none); // parent_acct_list
     str_list(&mut body, none); // qos_list
     body.time(0); // usage_end
     body.time(0); // usage_start
     str_list(&mut body, none); // user_list
+    if protocol >= Protocol::V25_11 {
+        return body.into_bytes();
+    }
     body.u16(0); // with_usage
     body.u16(0); // with_deleted
     body.u16(0); // with_raw_qos
@@ -245,7 +257,7 @@ pub(crate) fn associations(body: &[u8], protocol: Protocol) -> Listed<Associatio
 
 /// `slurmdb_unpack_accounting_rec`. The request asks for no usage, so slurmdbd sends none, and
 /// what a record would hold is read past.
-fn usage_record(u: &mut Unpack) -> Result<(), DecodeError> {
+fn usage_record(u: &mut Unpack, protocol: Protocol) -> Result<(), DecodeError> {
     let _alloc_secs = u.u64()?;
     let _tres_alloc_secs = u.u64()?;
     let _tres_count = u.u64()?;
@@ -253,19 +265,26 @@ fn usage_record(u: &mut Unpack) -> Result<(), DecodeError> {
     let _tres_name = u.str()?;
     let _tres_type = u.str()?;
     let _id = u.u32()?;
+    if protocol >= Protocol::V25_11 {
+        let _id_alt = u.u32()?;
+    }
     let _period_start = u.time()?;
     Ok(())
 }
 
 /// `slurmdb_unpack_assoc_rec_members`.
 #[expect(clippy::similar_names, reason = "the walk keeps Slurm's field names")]
-fn association(u: &mut Unpack, _protocol: Protocol) -> Result<Association, DecodeError> {
-    let _accounting_list = u.list(usage_record)?;
+fn association(u: &mut Unpack, protocol: Protocol) -> Result<Association, DecodeError> {
+    let _accounting_list = u.list(|u| usage_record(u, protocol))?;
     let acct = text(u)?;
     let cluster = text(u)?;
     let comment = text(u)?;
     let def_qos_id = u.u32()?;
-    let flags = u.u16()?;
+    let flags = if protocol >= Protocol::V25_11 {
+        u.u32()?
+    } else {
+        u32::from(u.u16()?)
+    };
     let shares_raw = u.u32()?;
     let grp_tres_mins = text(u)?;
     let grp_tres_run_mins = text(u)?;
@@ -375,17 +394,37 @@ fn job(u: &mut Unpack, protocol: Protocol) -> Result<JobRecord, DecodeError> {
     let partition = text(u)?;
     let priority = u.u32()?;
     let qosid = u.u32()?;
+    let qos_req = if protocol >= Protocol::V25_11 {
+        text(u)?
+    } else {
+        None
+    };
     let req_cpus = u.u32()?;
     let req_mem = u.opt_u64()?;
     let requid = u.u32()?;
+    let restart_cnt = if protocol >= Protocol::V25_11 {
+        u.u16()?
+    } else {
+        0
+    };
     let resv_name = text(u)?;
     let resvid = u.u32()?;
+    let resv_req = if protocol >= Protocol::V25_11 {
+        text(u)?
+    } else {
+        None
+    };
     let script = text(u)?;
     let show_full = u.u32()?;
     let start = u.time()?;
     let job_state = u.u32()?;
     let state_reason_prev = u.u32()?;
     let steps = u.list(|u| step(u, protocol))?;
+    let (segment_size, std_err, std_in, std_out) = if protocol >= Protocol::V25_11 {
+        (u.u16()?, text(u)?, text(u)?, text(u)?)
+    } else {
+        (0, None, None, None)
+    };
     let submit = u.opt_time()?;
     let submit_line = text(u)?;
     let suspended = u.u32()?;
@@ -462,6 +501,13 @@ fn job(u: &mut Unpack, protocol: Protocol) -> Result<JobRecord, DecodeError> {
         partition,
         priority,
         qos_id: qosid,
+        qos_requested: qos_req,
+        restart_count: restart_cnt,
+        reservation_requested: resv_req,
+        segment_size: nonzero(segment_size),
+        std_err,
+        std_in,
+        std_out,
         reservation: resv_name,
         reservation_id: resvid,
         wckey,
@@ -507,15 +553,30 @@ fn step(u: &mut Unpack, protocol: Protocol) -> Result<StepRecord, DecodeError> {
     let stats = usage(u, protocol)?;
     let start = u.opt_time()?;
     let step_state = u.u16()?;
+    let sluid = if protocol >= Protocol::V25_11 {
+        u.u64()?
+    } else {
+        0
+    };
     let job_id = u.u32()?;
     let step_id = u.u32()?;
     let step_het_comp = u.opt_u32()?;
     let stepname = text(u)?;
+    let (cwd, std_err, std_in, std_out) = if protocol >= Protocol::V25_11 {
+        (text(u)?, text(u)?, text(u)?, text(u)?)
+    } else {
+        (None, None, None, None)
+    };
     let submit_line = text(u)?;
     let suspended = u.u32()?;
     let sys_cpu_sec = u.u64()?;
     let sys_cpu_usec = u.u32()?;
     let task_dist = u.u32()?;
+    let timelimit = if protocol >= Protocol::V25_11 {
+        u.limit_u32()?
+    } else {
+        None
+    };
     let tot_cpu_sec = u.u64()?;
     let tot_cpu_usec = u.u32()?;
     let tres_alloc_str = text(u)?;
@@ -524,6 +585,12 @@ fn step(u: &mut Unpack, protocol: Protocol) -> Result<StepRecord, DecodeError> {
 
     Ok(StepRecord {
         job_id: JobId(job_id),
+        sluid: nonzero(sluid),
+        work_dir: cwd,
+        std_err,
+        std_in,
+        std_out,
+        time_limit: timelimit.map(|limit| limit.map(minutes)),
         id: step_id_of(step_id),
         het_component: step_het_comp,
         name: stepname,
@@ -592,46 +659,74 @@ mod tests {
     use super::*;
 
     const FIXTURE: &[u8] = include_bytes!("../../tests/fixtures/23.11/accounting-tres.bin");
+    const FIXTURE_25_11: &[u8] = include_bytes!("../../tests/fixtures/25.11/accounting-tres.bin");
 
     #[test]
     fn decodes_the_private_clusters_tres() {
         insta::assert_debug_snapshot!(tres(FIXTURE, Protocol::V23_11).unwrap());
+        insta::assert_debug_snapshot!(
+            "accounting_tres_25_11",
+            tres(FIXTURE_25_11, Protocol::V25_11).unwrap()
+        );
     }
 
     #[test]
     fn a_cut_reply_fails_without_panicking() {
-        for len in 0..FIXTURE.len() {
-            assert!(tres(&FIXTURE[..len], Protocol::V23_11).is_err(), "{len}");
+        for (fixture, protocol) in [
+            (FIXTURE, Protocol::V23_11),
+            (FIXTURE_25_11, Protocol::V25_11),
+        ] {
+            for len in 0..fixture.len() {
+                assert!(tres(&fixture[..len], protocol).is_err(), "{len}");
+            }
         }
     }
 
     const JOBS: &[u8] = include_bytes!("../../tests/fixtures/23.11/accounting-jobs.bin");
+    const JOBS_25_11: &[u8] = include_bytes!("../../tests/fixtures/25.11/accounting-jobs.bin");
 
     #[test]
     fn decodes_the_private_clusters_accounting_jobs() {
         insta::assert_debug_snapshot!(jobs(JOBS, Protocol::V23_11).unwrap());
+        insta::assert_debug_snapshot!(
+            "accounting_jobs_25_11",
+            jobs(JOBS_25_11, Protocol::V25_11).unwrap()
+        );
     }
 
     #[test]
     fn a_cut_jobs_reply_fails_without_panicking() {
-        for len in 0..JOBS.len() {
-            assert!(jobs(&JOBS[..len], Protocol::V23_11).is_err(), "{len}");
+        for (fixture, protocol) in [(JOBS, Protocol::V23_11), (JOBS_25_11, Protocol::V25_11)] {
+            for len in 0..fixture.len() {
+                assert!(jobs(&fixture[..len], protocol).is_err(), "{len}");
+            }
         }
     }
 
     const ASSOCIATIONS: &[u8] =
         include_bytes!("../../tests/fixtures/23.11/accounting-associations.bin");
+    const ASSOCIATIONS_25_11: &[u8] =
+        include_bytes!("../../tests/fixtures/25.11/accounting-associations.bin");
 
     #[test]
     fn decodes_the_private_clusters_associations() {
         insta::assert_debug_snapshot!(associations(ASSOCIATIONS, Protocol::V23_11).unwrap());
+        insta::assert_debug_snapshot!(
+            "accounting_associations_25_11",
+            associations(ASSOCIATIONS_25_11, Protocol::V25_11).unwrap()
+        );
     }
 
     #[test]
     fn a_cut_associations_reply_fails_without_panicking() {
-        for len in 0..ASSOCIATIONS.len() {
-            let cut = associations(&ASSOCIATIONS[..len], Protocol::V23_11);
-            assert!(cut.is_err(), "{len}");
+        for (fixture, protocol) in [
+            (ASSOCIATIONS, Protocol::V23_11),
+            (ASSOCIATIONS_25_11, Protocol::V25_11),
+        ] {
+            for len in 0..fixture.len() {
+                let cut = associations(&fixture[..len], protocol);
+                assert!(cut.is_err(), "{len}");
+            }
         }
     }
 

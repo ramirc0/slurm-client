@@ -103,6 +103,8 @@ pub struct Partition {
     pub node_indices: Vec<u32>,
     /// The `TRESBillingWeights` setting.
     pub billing_weights: Option<String>,
+    /// The topology the partition schedules by. Slurm 25.11 and later.
+    pub topology: Option<String>,
     /// The partition's trackable resources, such as `cpu=64,mem=512G,node=2`.
     pub tres: Option<Tres>,
     /// Per-GPU defaults for jobs that ask for none.
@@ -121,7 +123,7 @@ bitflags! {
     /// assert!(flags.contains(PartitionFlags::DEFAULT));
     /// ```
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-    pub struct PartitionFlags: u16 {
+    pub struct PartitionFlags: u32 {
         /// Jobs that name no partition go here.
         const DEFAULT = 1;
         /// Hidden from users outside its groups.
@@ -138,6 +140,12 @@ bitflags! {
         const EXCLUSIVE_USER = 1 << 6;
         /// Nodes power down as soon as they idle.
         const POWER_DOWN_ON_IDLE = 1 << 7;
+        /// A job gets a whole topology unit to itself. Slurm 25.11 and later.
+        const EXCLUSIVE_TOPOLOGY = 1 << 16;
+        /// The scheduler last failed to place a job here. Slurm 25.11 and later.
+        const SCHEDULE_FAILED = 1 << 18;
+        /// The partition's nodes were cleared for the scheduler. Slurm 25.11 and later.
+        const SCHEDULE_CLEARED = 1 << 19;
     }
 }
 

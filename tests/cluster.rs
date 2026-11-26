@@ -8,11 +8,20 @@ use std::time::{Duration, SystemTime};
 use slurm_client::{
     Auth, Client, Config, Error, ExitCode, JobBaseState, JobId, JobQuery, JobRecordFlags, Limit,
     MailFlags, Memory, MessageType, NodeBaseState, Oversubscribe, PartitionFlags, PartitionState,
-    Priority, RawShares, ReservationFlags, StateReason, Statistics, StepId, Uid,
+    Priority, Protocol, RawShares, ReservationFlags, StateReason, Statistics, StepId, Uid,
 };
 
 async fn slurm() -> Client {
     Client::connect(Config::discover().unwrap()).await.unwrap()
+}
+
+/// The release each anchor's cluster image is built from.
+fn release(protocol: Protocol) -> &'static str {
+    if protocol >= Protocol::V25_11 {
+        "25.11.9"
+    } else {
+        "23.11.4"
+    }
 }
 
 #[test]
@@ -37,7 +46,9 @@ async fn partitions_are_as_configured() {
         panic!("expected three partitions, got {partitions:?}");
     };
     assert_eq!(debug.name, "debug");
-    assert_eq!(debug.flags, PartitionFlags::DEFAULT);
+    // 25.11 also reports how the scheduler last fared in the partition.
+    let scheduling = PartitionFlags::SCHEDULE_FAILED | PartitionFlags::SCHEDULE_CLEARED;
+    assert_eq!(debug.flags - scheduling, PartitionFlags::DEFAULT);
     assert_eq!(debug.state, PartitionState::Up);
     assert_eq!(debug.nodes.expand().unwrap(), ["cluster"]);
     assert_eq!(debug.node_indices, [0]);
@@ -71,13 +82,14 @@ async fn a_dead_controller_is_unreachable() {
 #[tokio::test]
 #[ignore = "needs the private cluster"]
 async fn the_node_is_as_configured() {
-    let nodes = slurm().await.nodes().await.unwrap().records;
+    let slurm = slurm().await;
+    let nodes = slurm.nodes().await.unwrap().records;
     let [node] = nodes.as_slice() else {
         panic!("expected one node, got {nodes:?}");
     };
     assert_eq!(node.name, "cluster");
     assert_eq!((node.cpus, node.real_memory), (4, 4000));
-    assert_eq!(node.version.as_deref(), Some("23.11.4"));
+    assert_eq!(node.version.as_deref(), Some(release(slurm.protocol())));
     assert!(matches!(
         node.state.base,
         NodeBaseState::Idle | NodeBaseState::Mixed | NodeBaseState::Allocated
@@ -296,9 +308,13 @@ async fn statistics_count_the_jobs_and_this_call() {
 #[tokio::test]
 #[ignore = "needs the private cluster"]
 async fn the_configuration_is_slurm_conf() {
-    let configuration = slurm().await.configuration().await.unwrap();
+    let slurm = slurm().await;
+    let configuration = slurm.configuration().await.unwrap();
     assert_eq!(configuration.cluster_name.as_deref(), Some("test"));
-    assert_eq!(configuration.version.as_deref(), Some("23.11.4"));
+    assert_eq!(
+        configuration.version.as_deref(),
+        Some(release(slurm.protocol()))
+    );
     assert_eq!(configuration.controller_hosts, ["cluster"]);
     assert_eq!(configuration.slurmctld_port, 6817);
     assert_eq!(configuration.auth_type.as_deref(), Some("auth/munge"));

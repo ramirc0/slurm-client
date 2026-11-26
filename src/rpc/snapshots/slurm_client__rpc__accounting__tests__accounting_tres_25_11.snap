@@ -1,0 +1,94 @@
+---
+source: src/rpc/accounting.rs
+expression: "tres(FIXTURE_25_11, Protocol::V25_11).unwrap()"
+---
+(
+    [
+        TresKind {
+            id: 1,
+            kind: "cpu",
+            name: None,
+            count: Some(
+                0,
+            ),
+            allocated_seconds: 0,
+        },
+        TresKind {
+            id: 2,
+            kind: "mem",
+            name: None,
+            count: Some(
+                0,
+            ),
+            allocated_seconds: 0,
+        },
+        TresKind {
+            id: 3,
+            kind: "energy",
+            name: None,
+            count: Some(
+                0,
+            ),
+            allocated_seconds: 0,
+        },
+        TresKind {
+            id: 4,
+            kind: "node",
+            name: None,
+            count: Some(
+                0,
+            ),
+            allocated_seconds: 0,
+        },
+        TresKind {
+            id: 5,
+            kind: "billing",
+            name: None,
+            count: Some(
+                0,
+            ),
+            allocated_seconds: 0,
+        },
+        TresKind {
+            id: 6,
+            kind: "fs",
+            name: Some(
+                "disk",
+            ),
+            count: Some(
+                0,
+            ),
+            allocated_seconds: 0,
+        },
+        TresKind {
+            id: 7,
+            kind: "vmem",
+            name: None,
+            count: Some(
+                0,
+            ),
+            allocated_seconds: 0,
+        },
+        TresKind {
+            id: 8,
+            kind: "pages",
+            name: None,
+            count: Some(
+                0,
+            ),
+            allocated_seconds: 0,
+        },
+        TresKind {
+            id: 1000,
+            kind: "dynamic_offset",
+            name: None,
+            count: Some(
+                0,
+            ),
+            allocated_seconds: 0,
+        },
+    ],
+    ReturnCode(
+        0,
+    ),
+)

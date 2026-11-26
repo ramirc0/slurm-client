@@ -74,8 +74,8 @@ pub use protocol::Protocol;
 pub use reservation::{Reservation, ReservationFlags, ReservedCores};
 pub use share::{AssociationShares, RawShares, Shares, TresShares};
 pub use statistics::{
-    BackfillExits, BackfillStatistics, MessageStatistics, PendingRpcs, QueuedRpc, SchedulerExits,
-    SchedulerStatistics, Statistics, UserStatistics,
+    BackfillExits, BackfillStatistics, MessageStatistics, PendingRpcs, QueuedRpc,
+    RpcQueueStatistics, SchedulerExits, SchedulerStatistics, Statistics, UserStatistics,
 };
 pub use step::{Step, StepId};
 pub use tres::{Tres, TresCount, TresError, TresKind};

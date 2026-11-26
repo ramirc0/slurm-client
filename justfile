@@ -48,6 +48,13 @@ cluster-check tag="slurm-23-11-4-1": (with-cluster tag "cargo test --test cluste
 # Run the comparisons with Slurm's own commands inside a fresh private cluster.
 cluster-live-check tag="slurm-23-11-4-1": (with-cluster tag "cargo test --test live -- --ignored")
 
+# Run the private-cluster tests and comparisons for every anchor version.
+anchors-check:
+    just cluster-check slurm-23-11-4-1
+    just cluster-live-check slurm-23-11-4-1
+    just cluster-check slurm-25-11-9-1
+    just cluster-live-check slurm-25-11-9-1
+
 # Record reply bodies from a fresh private cluster into tests/fixtures/<release>.
 fixtures tag="slurm-23-11-4-1" release="23.11": (with-cluster tag "just copy-fixtures " + release)
 

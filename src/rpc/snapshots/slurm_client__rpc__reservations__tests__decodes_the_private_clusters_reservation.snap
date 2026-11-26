@@ -16,6 +16,8 @@ Listing {
                 "bob",
             ],
             groups: [],
+            qos: [],
+            allowed_partitions: [],
             burst_buffer: None,
             comment: Some(
                 "power work",

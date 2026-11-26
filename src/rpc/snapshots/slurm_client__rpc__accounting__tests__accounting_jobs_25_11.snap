@@ -1,0 +1,1038 @@
+---
+source: src/rpc/accounting.rs
+expression: "jobs(JOBS_25_11, Protocol::V25_11).unwrap()"
+---
+(
+    [
+        JobRecord {
+            id: JobId(
+                1,
+            ),
+            db_index: 4627035594633305088,
+            cluster: Some(
+                "test",
+            ),
+            name: Some(
+                "running",
+            ),
+            account: Some(
+                "lab",
+            ),
+            association_id: 4,
+            lineage: Some(
+                "/lab/0-alice/",
+            ),
+            user_id: Uid(
+                1001,
+            ),
+            user_name: Some(
+                "alice",
+            ),
+            group_id: Gid(
+                1001,
+            ),
+            array_job_id: None,
+            array_task_id: None,
+            array_tasks: [],
+            array_max_tasks: None,
+            het_job_id: None,
+            het_job_offset: None,
+            state: JobState {
+                base: Running,
+                flags: JobStateFlags(
+                    0x0,
+                ),
+            },
+            state_reason: StateReason(
+                0,
+            ),
+            flags: JobRecordFlags(
+                STARTED_BY_MAIN_SCHEDULER | START_RECEIVED,
+            ),
+            exit_code: Exited(
+                0,
+            ),
+            derived_exit_code: Exited(
+                0,
+            ),
+            cancelled_by: None,
+            failed_node: None,
+            submit_time: Some(
+                SystemTime {
+                    tv_sec: 1795680943,
+                    tv_nsec: 0,
+                },
+            ),
+            eligible_time: Some(
+                SystemTime {
+                    tv_sec: 1795680943,
+                    tv_nsec: 0,
+                },
+            ),
+            start_time: Some(
+                SystemTime {
+                    tv_sec: 1795680946,
+                    tv_nsec: 0,
+                },
+            ),
+            end_time: None,
+            elapsed: 3s,
+            suspended: 0ns,
+            time_limit: Some(
+                Finite(
+                    1200s,
+                ),
+            ),
+            user_cpu: 0ns,
+            system_cpu: 0ns,
+            total_cpu: 0ns,
+            partition: Some(
+                "debug",
+            ),
+            priority: 10103,
+            qos_id: 1,
+            qos_requested: None,
+            restart_count: 0,
+            reservation_requested: None,
+            segment_size: None,
+            std_err: None,
+            std_in: Some(
+                "/dev/null",
+            ),
+            std_out: Some(
+                "/tmp/running-%j.out",
+            ),
+            reservation: None,
+            reservation_id: 0,
+            wckey: None,
+            wckey_id: 0,
+            nodes: Hostlist(
+                "cluster",
+            ),
+            allocated_nodes: 1,
+            required_cpus: 2,
+            required_memory: Some(
+                PerNode(
+                    100,
+                ),
+            ),
+            tres_alloc: Some(
+                Tres(
+                    "1=2,2=100,3=18446744073709551614,4=1,5=2",
+                ),
+            ),
+            tres_req: Some(
+                Tres(
+                    "1=2,2=100,4=1,5=2",
+                ),
+            ),
+            licenses: Some(
+                "matlab:1",
+            ),
+            constraints: None,
+            container: None,
+            mcs_label: None,
+            block_id: None,
+            work_dir: Some(
+                "/tmp",
+            ),
+            submit_line: Some(
+                "sbatch --quiet --chdir=/tmp --job-name=running --cpus-per-task=2 --mem=100 --time=20 --licenses=matlab:1 --output=/tmp/running-%j.out --mail-type=END,FAIL --mail-user=alice --wrap srun --job-name=nap sleep 3600",
+            ),
+            script: None,
+            environment: None,
+            comment: None,
+            admin_comment: None,
+            system_comment: None,
+            extra: None,
+            show_full: true,
+            steps: [
+                StepRecord {
+                    job_id: JobId(
+                        1,
+                    ),
+                    sluid: None,
+                    id: Batch,
+                    het_component: None,
+                    work_dir: None,
+                    std_err: None,
+                    std_in: None,
+                    std_out: None,
+                    time_limit: Some(
+                        Unlimited,
+                    ),
+                    name: Some(
+                        "batch",
+                    ),
+                    state: JobState {
+                        base: Running,
+                        flags: JobStateFlags(
+                            0x0,
+                        ),
+                    },
+                    exit_code: Exited(
+                        0,
+                    ),
+                    cancelled_by: None,
+                    start_time: Some(
+                        SystemTime {
+                            tv_sec: 1795680946,
+                            tv_nsec: 0,
+                        },
+                    ),
+                    end_time: None,
+                    elapsed: 3s,
+                    suspended: 0ns,
+                    user_cpu: 0ns,
+                    system_cpu: 0ns,
+                    total_cpu: 0ns,
+                    nodes: Hostlist(
+                        "cluster",
+                    ),
+                    node_count: 1,
+                    tasks: 1,
+                    task_distribution: 0,
+                    cpu_frequency_min: None,
+                    cpu_frequency_max: None,
+                    cpu_frequency_governor: None,
+                    tres_alloc: Some(
+                        Tres(
+                            "1=2,2=100,4=1",
+                        ),
+                    ),
+                    usage: StepUsage {
+                        cpu_frequency: 0.0,
+                        consumed_energy: Some(
+                            0,
+                        ),
+                        tres_in: TresUsage {
+                            average: None,
+                            max: None,
+                            max_node: None,
+                            max_task: None,
+                            min: None,
+                            min_node: None,
+                            min_task: None,
+                            total: None,
+                        },
+                        tres_out: TresUsage {
+                            average: None,
+                            max: None,
+                            max_node: None,
+                            max_task: None,
+                            min: None,
+                            min_node: None,
+                            min_task: None,
+                            total: None,
+                        },
+                    },
+                    container: None,
+                    submit_line: None,
+                },
+                StepRecord {
+                    job_id: JobId(
+                        1,
+                    ),
+                    sluid: None,
+                    id: Number(
+                        0,
+                    ),
+                    het_component: None,
+                    work_dir: Some(
+                        "/tmp",
+                    ),
+                    std_err: None,
+                    std_in: None,
+                    std_out: None,
+                    time_limit: Some(
+                        Unlimited,
+                    ),
+                    name: Some(
+                        "nap",
+                    ),
+                    state: JobState {
+                        base: Running,
+                        flags: JobStateFlags(
+                            0x0,
+                        ),
+                    },
+                    exit_code: Exited(
+                        0,
+                    ),
+                    cancelled_by: None,
+                    start_time: Some(
+                        SystemTime {
+                            tv_sec: 1795680946,
+                            tv_nsec: 0,
+                        },
+                    ),
+                    end_time: None,
+                    elapsed: 3s,
+                    suspended: 0ns,
+                    user_cpu: 0ns,
+                    system_cpu: 0ns,
+                    total_cpu: 0ns,
+                    nodes: Hostlist(
+                        "cluster",
+                    ),
+                    node_count: 1,
+                    tasks: 1,
+                    task_distribution: 2,
+                    cpu_frequency_min: None,
+                    cpu_frequency_max: None,
+                    cpu_frequency_governor: None,
+                    tres_alloc: Some(
+                        Tres(
+                            "1=2,2=100,4=1",
+                        ),
+                    ),
+                    usage: StepUsage {
+                        cpu_frequency: 0.0,
+                        consumed_energy: Some(
+                            0,
+                        ),
+                        tres_in: TresUsage {
+                            average: None,
+                            max: None,
+                            max_node: None,
+                            max_task: None,
+                            min: None,
+                            min_node: None,
+                            min_task: None,
+                            total: None,
+                        },
+                        tres_out: TresUsage {
+                            average: None,
+                            max: None,
+                            max_node: None,
+                            max_task: None,
+                            min: None,
+                            min_node: None,
+                            min_task: None,
+                            total: None,
+                        },
+                    },
+                    container: None,
+                    submit_line: Some(
+                        "srun --job-name=nap sleep 3600",
+                    ),
+                },
+            ],
+        },
+        JobRecord {
+            id: JobId(
+                4,
+            ),
+            db_index: 4627035594636267520,
+            cluster: Some(
+                "test",
+            ),
+            name: Some(
+                "waiting",
+            ),
+            account: Some(
+                "lab",
+            ),
+            association_id: 4,
+            lineage: Some(
+                "/lab/0-alice/",
+            ),
+            user_id: Uid(
+                1001,
+            ),
+            user_name: Some(
+                "alice",
+            ),
+            group_id: Gid(
+                1001,
+            ),
+            array_job_id: None,
+            array_task_id: None,
+            array_tasks: [],
+            array_max_tasks: None,
+            het_job_id: None,
+            het_job_offset: None,
+            state: JobState {
+                base: Pending,
+                flags: JobStateFlags(
+                    0x0,
+                ),
+            },
+            state_reason: StateReason(
+                0,
+            ),
+            flags: JobRecordFlags(
+                START_RECEIVED,
+            ),
+            exit_code: Exited(
+                0,
+            ),
+            derived_exit_code: Exited(
+                0,
+            ),
+            cancelled_by: None,
+            failed_node: None,
+            submit_time: Some(
+                SystemTime {
+                    tv_sec: 1795680946,
+                    tv_nsec: 0,
+                },
+            ),
+            eligible_time: Some(
+                SystemTime {
+                    tv_sec: 1795680946,
+                    tv_nsec: 0,
+                },
+            ),
+            start_time: None,
+            end_time: None,
+            elapsed: 0ns,
+            suspended: 0ns,
+            time_limit: None,
+            user_cpu: 0ns,
+            system_cpu: 0ns,
+            total_cpu: 0ns,
+            partition: Some(
+                "debug",
+            ),
+            priority: 10151,
+            qos_id: 1,
+            qos_requested: None,
+            restart_count: 0,
+            reservation_requested: None,
+            segment_size: None,
+            std_err: None,
+            std_in: Some(
+                "/dev/null",
+            ),
+            std_out: Some(
+                "slurm-%j.out",
+            ),
+            reservation: None,
+            reservation_id: 0,
+            wckey: None,
+            wckey_id: 0,
+            nodes: Hostlist(
+                "None assigned",
+            ),
+            allocated_nodes: 0,
+            required_cpus: 4,
+            required_memory: None,
+            tres_alloc: None,
+            tres_req: Some(
+                Tres(
+                    "1=4,2=4000,4=1,5=4",
+                ),
+            ),
+            licenses: None,
+            constraints: None,
+            container: None,
+            mcs_label: None,
+            block_id: None,
+            work_dir: Some(
+                "/tmp",
+            ),
+            submit_line: Some(
+                "sbatch --quiet --chdir=/tmp --job-name=waiting --ntasks=4 --nice=3 --wrap true",
+            ),
+            script: None,
+            environment: None,
+            comment: None,
+            admin_comment: None,
+            system_comment: None,
+            extra: None,
+            show_full: true,
+            steps: [],
+        },
+        JobRecord {
+            id: JobId(
+                5,
+            ),
+            db_index: 4627035594636271616,
+            cluster: Some(
+                "test",
+            ),
+            name: Some(
+                "pinned",
+            ),
+            account: Some(
+                "lab",
+            ),
+            association_id: 4,
+            lineage: Some(
+                "/lab/0-alice/",
+            ),
+            user_id: Uid(
+                1001,
+            ),
+            user_name: Some(
+                "alice",
+            ),
+            group_id: Gid(
+                1001,
+            ),
+            array_job_id: None,
+            array_task_id: None,
+            array_tasks: [],
+            array_max_tasks: None,
+            het_job_id: None,
+            het_job_offset: None,
+            state: JobState {
+                base: Pending,
+                flags: JobStateFlags(
+                    0x0,
+                ),
+            },
+            state_reason: StateReason(
+                0,
+            ),
+            flags: JobRecordFlags(
+                START_RECEIVED,
+            ),
+            exit_code: Exited(
+                0,
+            ),
+            derived_exit_code: Exited(
+                0,
+            ),
+            cancelled_by: None,
+            failed_node: None,
+            submit_time: Some(
+                SystemTime {
+                    tv_sec: 1795680946,
+                    tv_nsec: 0,
+                },
+            ),
+            eligible_time: Some(
+                SystemTime {
+                    tv_sec: 1795680946,
+                    tv_nsec: 0,
+                },
+            ),
+            start_time: None,
+            end_time: None,
+            elapsed: 0ns,
+            suspended: 0ns,
+            time_limit: None,
+            user_cpu: 0ns,
+            system_cpu: 0ns,
+            total_cpu: 0ns,
+            partition: Some(
+                "debug",
+            ),
+            priority: 10154,
+            qos_id: 1,
+            qos_requested: None,
+            restart_count: 0,
+            reservation_requested: None,
+            segment_size: None,
+            std_err: None,
+            std_in: Some(
+                "/dev/null",
+            ),
+            std_out: Some(
+                "slurm-%j.out",
+            ),
+            reservation: None,
+            reservation_id: 0,
+            wckey: None,
+            wckey_id: 0,
+            nodes: Hostlist(
+                "None assigned",
+            ),
+            allocated_nodes: 0,
+            required_cpus: 4,
+            required_memory: None,
+            tres_alloc: None,
+            tres_req: Some(
+                Tres(
+                    "1=4,2=4000,4=1,5=4",
+                ),
+            ),
+            licenses: None,
+            constraints: None,
+            container: None,
+            mcs_label: None,
+            block_id: None,
+            work_dir: Some(
+                "/tmp",
+            ),
+            submit_line: Some(
+                "sbatch --quiet --chdir=/tmp --job-name=pinned --ntasks=4 --wrap true",
+            ),
+            script: None,
+            environment: None,
+            comment: None,
+            admin_comment: None,
+            system_comment: None,
+            extra: None,
+            show_full: true,
+            steps: [],
+        },
+        JobRecord {
+            id: JobId(
+                6,
+            ),
+            db_index: 4627035594636278784,
+            cluster: Some(
+                "test",
+            ),
+            name: Some(
+                "finished",
+            ),
+            account: Some(
+                "lab",
+            ),
+            association_id: 4,
+            lineage: Some(
+                "/lab/0-alice/",
+            ),
+            user_id: Uid(
+                1001,
+            ),
+            user_name: Some(
+                "alice",
+            ),
+            group_id: Gid(
+                0,
+            ),
+            array_job_id: None,
+            array_task_id: None,
+            array_tasks: [],
+            array_max_tasks: None,
+            het_job_id: None,
+            het_job_offset: None,
+            state: JobState {
+                base: Completed,
+                flags: JobStateFlags(
+                    0x0,
+                ),
+            },
+            state_reason: StateReason(
+                0,
+            ),
+            flags: JobRecordFlags(
+                STARTED_BY_MAIN_SCHEDULER | START_RECEIVED,
+            ),
+            exit_code: Exited(
+                0,
+            ),
+            derived_exit_code: Exited(
+                0,
+            ),
+            cancelled_by: None,
+            failed_node: None,
+            submit_time: Some(
+                SystemTime {
+                    tv_sec: 1795680946,
+                    tv_nsec: 0,
+                },
+            ),
+            eligible_time: Some(
+                SystemTime {
+                    tv_sec: 1795680946,
+                    tv_nsec: 0,
+                },
+            ),
+            start_time: Some(
+                SystemTime {
+                    tv_sec: 1795680949,
+                    tv_nsec: 0,
+                },
+            ),
+            end_time: Some(
+                SystemTime {
+                    tv_sec: 1795680949,
+                    tv_nsec: 0,
+                },
+            ),
+            elapsed: 0ns,
+            suspended: 0ns,
+            time_limit: Some(
+                Finite(
+                    1800s,
+                ),
+            ),
+            user_cpu: 0ns,
+            system_cpu: 0ns,
+            total_cpu: 0ns,
+            partition: Some(
+                "debug",
+            ),
+            priority: 1000000,
+            qos_id: 1,
+            qos_requested: None,
+            restart_count: 0,
+            reservation_requested: None,
+            segment_size: None,
+            std_err: None,
+            std_in: Some(
+                "/dev/null",
+            ),
+            std_out: Some(
+                "slurm-%j.out",
+            ),
+            reservation: None,
+            reservation_id: 0,
+            wckey: None,
+            wckey_id: 0,
+            nodes: Hostlist(
+                "cluster",
+            ),
+            allocated_nodes: 1,
+            required_cpus: 1,
+            required_memory: Some(
+                PerNode(
+                    50,
+                ),
+            ),
+            tres_alloc: Some(
+                Tres(
+                    "1=1,2=50,3=18446744073709551614,4=1,5=1",
+                ),
+            ),
+            tres_req: Some(
+                Tres(
+                    "1=1,2=50,4=1,5=1",
+                ),
+            ),
+            licenses: None,
+            constraints: None,
+            container: None,
+            mcs_label: None,
+            block_id: None,
+            work_dir: Some(
+                "/tmp",
+            ),
+            submit_line: Some(
+                "sbatch --quiet --chdir=/tmp --uid=alice --job-name=finished --priority=1000000 --mem=50 --wrap srun --job-name=quick true",
+            ),
+            script: None,
+            environment: None,
+            comment: None,
+            admin_comment: None,
+            system_comment: None,
+            extra: None,
+            show_full: true,
+            steps: [
+                StepRecord {
+                    job_id: JobId(
+                        6,
+                    ),
+                    sluid: None,
+                    id: Batch,
+                    het_component: None,
+                    work_dir: None,
+                    std_err: None,
+                    std_in: None,
+                    std_out: None,
+                    time_limit: Some(
+                        Unlimited,
+                    ),
+                    name: Some(
+                        "batch",
+                    ),
+                    state: JobState {
+                        base: Completed,
+                        flags: JobStateFlags(
+                            0x0,
+                        ),
+                    },
+                    exit_code: Exited(
+                        0,
+                    ),
+                    cancelled_by: None,
+                    start_time: Some(
+                        SystemTime {
+                            tv_sec: 1795680949,
+                            tv_nsec: 0,
+                        },
+                    ),
+                    end_time: Some(
+                        SystemTime {
+                            tv_sec: 1795680949,
+                            tv_nsec: 0,
+                        },
+                    ),
+                    elapsed: 0ns,
+                    suspended: 0ns,
+                    user_cpu: 0ns,
+                    system_cpu: 0ns,
+                    total_cpu: 0ns,
+                    nodes: Hostlist(
+                        "cluster",
+                    ),
+                    node_count: 1,
+                    tasks: 1,
+                    task_distribution: 0,
+                    cpu_frequency_min: None,
+                    cpu_frequency_max: None,
+                    cpu_frequency_governor: None,
+                    tres_alloc: Some(
+                        Tres(
+                            "1=1,2=50,4=1",
+                        ),
+                    ),
+                    usage: StepUsage {
+                        cpu_frequency: 0.0,
+                        consumed_energy: Some(
+                            0,
+                        ),
+                        tres_in: TresUsage {
+                            average: None,
+                            max: None,
+                            max_node: None,
+                            max_task: None,
+                            min: None,
+                            min_node: None,
+                            min_task: None,
+                            total: None,
+                        },
+                        tres_out: TresUsage {
+                            average: None,
+                            max: None,
+                            max_node: None,
+                            max_task: None,
+                            min: None,
+                            min_node: None,
+                            min_task: None,
+                            total: None,
+                        },
+                    },
+                    container: None,
+                    submit_line: None,
+                },
+                StepRecord {
+                    job_id: JobId(
+                        6,
+                    ),
+                    sluid: None,
+                    id: Number(
+                        0,
+                    ),
+                    het_component: None,
+                    work_dir: Some(
+                        "/tmp",
+                    ),
+                    std_err: None,
+                    std_in: None,
+                    std_out: None,
+                    time_limit: Some(
+                        Unlimited,
+                    ),
+                    name: Some(
+                        "quick",
+                    ),
+                    state: JobState {
+                        base: Completed,
+                        flags: JobStateFlags(
+                            0x0,
+                        ),
+                    },
+                    exit_code: Exited(
+                        0,
+                    ),
+                    cancelled_by: None,
+                    start_time: Some(
+                        SystemTime {
+                            tv_sec: 1795680949,
+                            tv_nsec: 0,
+                        },
+                    ),
+                    end_time: Some(
+                        SystemTime {
+                            tv_sec: 1795680949,
+                            tv_nsec: 0,
+                        },
+                    ),
+                    elapsed: 0ns,
+                    suspended: 0ns,
+                    user_cpu: 0ns,
+                    system_cpu: 0ns,
+                    total_cpu: 0ns,
+                    nodes: Hostlist(
+                        "cluster",
+                    ),
+                    node_count: 1,
+                    tasks: 1,
+                    task_distribution: 1,
+                    cpu_frequency_min: None,
+                    cpu_frequency_max: None,
+                    cpu_frequency_governor: None,
+                    tres_alloc: Some(
+                        Tres(
+                            "1=1,2=50,4=1",
+                        ),
+                    ),
+                    usage: StepUsage {
+                        cpu_frequency: 0.0,
+                        consumed_energy: Some(
+                            0,
+                        ),
+                        tres_in: TresUsage {
+                            average: None,
+                            max: None,
+                            max_node: None,
+                            max_task: None,
+                            min: None,
+                            min_node: None,
+                            min_task: None,
+                            total: None,
+                        },
+                        tres_out: TresUsage {
+                            average: None,
+                            max: None,
+                            max_node: None,
+                            max_task: None,
+                            min: None,
+                            min_node: None,
+                            min_task: None,
+                            total: None,
+                        },
+                    },
+                    container: None,
+                    submit_line: Some(
+                        "srun --job-name=quick true",
+                    ),
+                },
+            ],
+        },
+        JobRecord {
+            id: JobId(
+                7,
+            ),
+            db_index: 4627035594639228928,
+            cluster: Some(
+                "test",
+            ),
+            name: Some(
+                "doomed",
+            ),
+            account: Some(
+                "lab",
+            ),
+            association_id: 4,
+            lineage: Some(
+                "/lab/0-alice/",
+            ),
+            user_id: Uid(
+                1001,
+            ),
+            user_name: Some(
+                "alice",
+            ),
+            group_id: Gid(
+                1001,
+            ),
+            array_job_id: None,
+            array_task_id: None,
+            array_tasks: [],
+            array_max_tasks: None,
+            het_job_id: None,
+            het_job_offset: None,
+            state: JobState {
+                base: Cancelled,
+                flags: JobStateFlags(
+                    0x0,
+                ),
+            },
+            state_reason: StateReason(
+                0,
+            ),
+            flags: JobRecordFlags(
+                START_RECEIVED,
+            ),
+            exit_code: Exited(
+                0,
+            ),
+            derived_exit_code: Exited(
+                0,
+            ),
+            cancelled_by: Some(
+                Uid(
+                    1001,
+                ),
+            ),
+            failed_node: None,
+            submit_time: Some(
+                SystemTime {
+                    tv_sec: 1795680949,
+                    tv_nsec: 0,
+                },
+            ),
+            eligible_time: Some(
+                SystemTime {
+                    tv_sec: 1795680949,
+                    tv_nsec: 0,
+                },
+            ),
+            start_time: None,
+            end_time: Some(
+                SystemTime {
+                    tv_sec: 1795680949,
+                    tv_nsec: 0,
+                },
+            ),
+            elapsed: 0ns,
+            suspended: 0ns,
+            time_limit: None,
+            user_cpu: 0ns,
+            system_cpu: 0ns,
+            total_cpu: 0ns,
+            partition: Some(
+                "debug",
+            ),
+            priority: 10154,
+            qos_id: 1,
+            qos_requested: None,
+            restart_count: 0,
+            reservation_requested: None,
+            segment_size: None,
+            std_err: None,
+            std_in: Some(
+                "/dev/null",
+            ),
+            std_out: Some(
+                "slurm-%j.out",
+            ),
+            reservation: None,
+            reservation_id: 0,
+            wckey: None,
+            wckey_id: 0,
+            nodes: Hostlist(
+                "None assigned",
+            ),
+            allocated_nodes: 0,
+            required_cpus: 4,
+            required_memory: None,
+            tres_alloc: None,
+            tres_req: Some(
+                Tres(
+                    "1=4,2=4000,4=1,5=4",
+                ),
+            ),
+            licenses: None,
+            constraints: None,
+            container: None,
+            mcs_label: None,
+            block_id: None,
+            work_dir: Some(
+                "/tmp",
+            ),
+            submit_line: Some(
+                "sbatch --quiet --chdir=/tmp --job-name=doomed --ntasks=4 --wrap true",
+            ),
+            script: None,
+            environment: None,
+            comment: None,
+            admin_comment: None,
+            system_comment: None,
+            extra: None,
+            show_full: true,
+            steps: [],
+        },
+    ],
+    ReturnCode(
+        0,
+    ),
+)

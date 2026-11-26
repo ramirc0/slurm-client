@@ -1,0 +1,375 @@
+---
+source: src/rpc/accounting.rs
+expression: "associations(ASSOCIATIONS_25_11, Protocol::V25_11).unwrap()"
+---
+(
+    [
+        Association {
+            id: 1,
+            cluster: Some(
+                "test",
+            ),
+            account: Some(
+                "root",
+            ),
+            user: None,
+            user_id: None,
+            partition: None,
+            parent_account: None,
+            parent_id: None,
+            lineage: Some(
+                "/",
+            ),
+            comment: None,
+            is_default: false,
+            flags: AssociationFlags(
+                0x0,
+            ),
+            raw_shares: Some(
+                Count(
+                    1,
+                ),
+            ),
+            priority: None,
+            default_qos_id: None,
+            qos_ids: [
+                1,
+            ],
+            group_tres: None,
+            group_tres_minutes: None,
+            group_tres_running_minutes: None,
+            group_jobs: Some(
+                Unlimited,
+            ),
+            group_jobs_accruing: Some(
+                Unlimited,
+            ),
+            group_submitted_jobs: Some(
+                Unlimited,
+            ),
+            group_wall: Some(
+                Unlimited,
+            ),
+            max_tres_per_job: None,
+            max_tres_per_node: None,
+            max_tres_minutes_per_job: None,
+            max_tres_running_minutes: None,
+            max_jobs: Some(
+                Unlimited,
+            ),
+            max_jobs_accruing: Some(
+                Unlimited,
+            ),
+            max_submitted_jobs: Some(
+                Unlimited,
+            ),
+            max_wall_per_job: Some(
+                Unlimited,
+            ),
+            min_priority_threshold: Some(
+                Unlimited,
+            ),
+        },
+        Association {
+            id: 2,
+            cluster: Some(
+                "test",
+            ),
+            account: Some(
+                "root",
+            ),
+            user: Some(
+                "root",
+            ),
+            user_id: None,
+            partition: None,
+            parent_account: None,
+            parent_id: Some(
+                1,
+            ),
+            lineage: Some(
+                "/0-root/",
+            ),
+            comment: None,
+            is_default: true,
+            flags: AssociationFlags(
+                BLOCK_ADD,
+            ),
+            raw_shares: Some(
+                Count(
+                    1,
+                ),
+            ),
+            priority: None,
+            default_qos_id: None,
+            qos_ids: [
+                1,
+            ],
+            group_tres: None,
+            group_tres_minutes: None,
+            group_tres_running_minutes: None,
+            group_jobs: Some(
+                Unlimited,
+            ),
+            group_jobs_accruing: Some(
+                Unlimited,
+            ),
+            group_submitted_jobs: Some(
+                Unlimited,
+            ),
+            group_wall: Some(
+                Unlimited,
+            ),
+            max_tres_per_job: None,
+            max_tres_per_node: None,
+            max_tres_minutes_per_job: None,
+            max_tres_running_minutes: None,
+            max_jobs: Some(
+                Unlimited,
+            ),
+            max_jobs_accruing: Some(
+                Unlimited,
+            ),
+            max_submitted_jobs: Some(
+                Unlimited,
+            ),
+            max_wall_per_job: Some(
+                Unlimited,
+            ),
+            min_priority_threshold: Some(
+                Unlimited,
+            ),
+        },
+        Association {
+            id: 3,
+            cluster: Some(
+                "test",
+            ),
+            account: Some(
+                "lab",
+            ),
+            user: None,
+            user_id: None,
+            partition: None,
+            parent_account: Some(
+                "root",
+            ),
+            parent_id: Some(
+                1,
+            ),
+            lineage: Some(
+                "/lab/",
+            ),
+            comment: None,
+            is_default: false,
+            flags: AssociationFlags(
+                0x0,
+            ),
+            raw_shares: Some(
+                Count(
+                    1,
+                ),
+            ),
+            priority: None,
+            default_qos_id: None,
+            qos_ids: [
+                1,
+            ],
+            group_tres: Some(
+                Tres(
+                    "1=8",
+                ),
+            ),
+            group_tres_minutes: None,
+            group_tres_running_minutes: None,
+            group_jobs: Some(
+                Finite(
+                    6,
+                ),
+            ),
+            group_jobs_accruing: Some(
+                Unlimited,
+            ),
+            group_submitted_jobs: Some(
+                Unlimited,
+            ),
+            group_wall: Some(
+                Unlimited,
+            ),
+            max_tres_per_job: None,
+            max_tres_per_node: None,
+            max_tres_minutes_per_job: None,
+            max_tres_running_minutes: None,
+            max_jobs: Some(
+                Unlimited,
+            ),
+            max_jobs_accruing: Some(
+                Unlimited,
+            ),
+            max_submitted_jobs: Some(
+                Unlimited,
+            ),
+            max_wall_per_job: Some(
+                Finite(
+                    86400s,
+                ),
+            ),
+            min_priority_threshold: Some(
+                Unlimited,
+            ),
+        },
+        Association {
+            id: 4,
+            cluster: Some(
+                "test",
+            ),
+            account: Some(
+                "lab",
+            ),
+            user: Some(
+                "alice",
+            ),
+            user_id: None,
+            partition: None,
+            parent_account: None,
+            parent_id: Some(
+                3,
+            ),
+            lineage: Some(
+                "/lab/0-alice/",
+            ),
+            comment: None,
+            is_default: true,
+            flags: AssociationFlags(
+                0x0,
+            ),
+            raw_shares: Some(
+                Count(
+                    1,
+                ),
+            ),
+            priority: None,
+            default_qos_id: None,
+            qos_ids: [
+                1,
+            ],
+            group_tres: None,
+            group_tres_minutes: None,
+            group_tres_running_minutes: None,
+            group_jobs: Some(
+                Unlimited,
+            ),
+            group_jobs_accruing: Some(
+                Unlimited,
+            ),
+            group_submitted_jobs: Some(
+                Unlimited,
+            ),
+            group_wall: Some(
+                Unlimited,
+            ),
+            max_tres_per_job: Some(
+                Tres(
+                    "1=4",
+                ),
+            ),
+            max_tres_per_node: None,
+            max_tres_minutes_per_job: None,
+            max_tres_running_minutes: None,
+            max_jobs: Some(
+                Finite(
+                    4,
+                ),
+            ),
+            max_jobs_accruing: Some(
+                Unlimited,
+            ),
+            max_submitted_jobs: Some(
+                Unlimited,
+            ),
+            max_wall_per_job: Some(
+                Finite(
+                    86400s,
+                ),
+            ),
+            min_priority_threshold: Some(
+                Unlimited,
+            ),
+        },
+        Association {
+            id: 5,
+            cluster: Some(
+                "test",
+            ),
+            account: Some(
+                "lab",
+            ),
+            user: Some(
+                "bob",
+            ),
+            user_id: None,
+            partition: None,
+            parent_account: None,
+            parent_id: Some(
+                3,
+            ),
+            lineage: Some(
+                "/lab/0-bob/",
+            ),
+            comment: None,
+            is_default: true,
+            flags: AssociationFlags(
+                0x0,
+            ),
+            raw_shares: Some(
+                Count(
+                    1,
+                ),
+            ),
+            priority: None,
+            default_qos_id: None,
+            qos_ids: [
+                1,
+            ],
+            group_tres: None,
+            group_tres_minutes: None,
+            group_tres_running_minutes: None,
+            group_jobs: Some(
+                Unlimited,
+            ),
+            group_jobs_accruing: Some(
+                Unlimited,
+            ),
+            group_submitted_jobs: Some(
+                Unlimited,
+            ),
+            group_wall: Some(
+                Unlimited,
+            ),
+            max_tres_per_job: None,
+            max_tres_per_node: None,
+            max_tres_minutes_per_job: None,
+            max_tres_running_minutes: None,
+            max_jobs: Some(
+                Unlimited,
+            ),
+            max_jobs_accruing: Some(
+                Unlimited,
+            ),
+            max_submitted_jobs: Some(
+                Unlimited,
+            ),
+            max_wall_per_job: Some(
+                Finite(
+                    86400s,
+                ),
+            ),
+            min_priority_threshold: Some(
+                Unlimited,
+            ),
+        },
+    ],
+    ReturnCode(
+        0,
+    ),
+)

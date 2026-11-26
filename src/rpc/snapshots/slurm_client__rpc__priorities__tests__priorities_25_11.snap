@@ -1,0 +1,97 @@
+---
+source: src/rpc/priorities.rs
+expression: "decode(FIXTURE_25_11, Protocol::V25_11).unwrap()"
+---
+[
+    JobPriority {
+        job_id: JobId(
+            4,
+        ),
+        user_id: Uid(
+            1001,
+        ),
+        account: Some(
+            "lab",
+        ),
+        partition: Some(
+            "debug",
+        ),
+        qos: Some(
+            "normal",
+        ),
+        priority: Weighed(
+            PriorityFactors {
+                age: 0.0,
+                association: 0.0,
+                fair_share: 10000.0,
+                job_size: 100.0,
+                partition: 3.333333333333333,
+                qos: 0.0,
+                site: 0,
+                nice: 3,
+                tres: [
+                    TresPriority {
+                        name: "cpu",
+                        priority: 50.0,
+                        weight: 50.0,
+                    },
+                    TresPriority {
+                        name: "mem",
+                        priority: 1.0,
+                        weight: 1.0,
+                    },
+                    TresPriority {
+                        name: "energy",
+                        priority: 0.0,
+                        weight: 0.0,
+                    },
+                    TresPriority {
+                        name: "node",
+                        priority: 0.0,
+                        weight: 0.0,
+                    },
+                    TresPriority {
+                        name: "billing",
+                        priority: 0.0,
+                        weight: 0.0,
+                    },
+                    TresPriority {
+                        name: "fs/disk",
+                        priority: 0.0,
+                        weight: 0.0,
+                    },
+                    TresPriority {
+                        name: "vmem",
+                        priority: 0.0,
+                        weight: 0.0,
+                    },
+                    TresPriority {
+                        name: "pages",
+                        priority: 0.0,
+                        weight: 0.0,
+                    },
+                ],
+            },
+        ),
+    },
+    JobPriority {
+        job_id: JobId(
+            5,
+        ),
+        user_id: Uid(
+            1001,
+        ),
+        account: Some(
+            "lab",
+        ),
+        partition: Some(
+            "debug",
+        ),
+        qos: Some(
+            "normal",
+        ),
+        priority: Fixed(
+            77.0,
+        ),
+    },
+]

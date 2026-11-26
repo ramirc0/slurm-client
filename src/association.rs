@@ -113,12 +113,19 @@ bitflags! {
     /// assert!(!AssociationFlags::empty().contains(AssociationFlags::DELETED));
     /// ```
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-    pub struct AssociationFlags: u16 {
+    pub struct AssociationFlags: u32 {
         /// The association was deleted.
         const DELETED = 1;
         /// Slurm's `ASSOC_FLAG_NO_UPDATE`.
         const NO_UPDATE = 1 << 1;
         /// Slurm's `ASSOC_FLAG_EXACT`, which a lookup sets to match the partition exactly.
         const EXACT = 1 << 2;
+        /// The user is no coordinator of the account. Slurm 25.11 and later.
+        const NOT_COORDINATOR = 1 << 3;
+        /// The user is a coordinator of the account. Slurm 25.11 and later.
+        const COORDINATOR = 1 << 16;
+        /// slurmdbd created the association with the cluster, as it does for the root user. Slurm
+        /// 25.11 and later.
+        const BLOCK_ADD = 1 << 17;
     }
 }

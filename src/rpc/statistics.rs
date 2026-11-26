@@ -7,8 +7,8 @@ use crate::message::MessageType;
 use crate::pack::{Pack, Unpack};
 use crate::protocol::Protocol;
 use crate::statistics::{
-    BackfillExits, BackfillStatistics, MessageStatistics, PendingRpcs, QueuedRpc, SchedulerExits,
-    SchedulerStatistics, Statistics, UserStatistics,
+    BackfillExits, BackfillStatistics, MessageStatistics, PendingRpcs, QueuedRpc,
+    RpcQueueStatistics, SchedulerExits, SchedulerStatistics, Statistics, UserStatistics,
 };
 use crate::user::Uid;
 
@@ -32,10 +32,15 @@ fn message(id: u32) -> MessageType {
 }
 
 /// Decodes a `RESPONSE_STATS_INFO` body, as `_unpack_stats_response_msg` does.
-pub(crate) fn decode(body: &[u8], _protocol: Protocol) -> Result<Statistics, DecodeError> {
+pub(crate) fn decode(body: &[u8], protocol: Protocol) -> Result<Statistics, DecodeError> {
     let u = &mut Unpack::new(body);
     let offset = u.offset();
-    let parts_packed = u.u32()?;
+    // Since 25.11 the counters always come.
+    let parts_packed = if protocol >= Protocol::V25_11 {
+        1
+    } else {
+        u.u32()?
+    };
     if parts_packed == 0 {
         // Only the reply to a reset leaves the counters out, and this crate sends none.
         return Err(DecodeError::Unsupported {
@@ -61,7 +66,11 @@ pub(crate) fn decode(body: &[u8], _protocol: Protocol) -> Result<Statistics, Dec
     let job_states_ts = u.opt_time()?;
     let schedule_cycle_max = u.u32()?;
     let schedule_cycle_last = u.u32()?;
-    let schedule_cycle_sum = u.u32()?;
+    let schedule_cycle_sum = if protocol >= Protocol::V25_11 {
+        u.u64()?
+    } else {
+        u64::from(u.u32()?)
+    };
     let schedule_cycle_counter = u.u32()?;
     let schedule_cycle_depth = u.u32()?;
     let schedule_exit = u.u32_array()?;
@@ -88,6 +97,30 @@ pub(crate) fn decode(body: &[u8], _protocol: Protocol) -> Result<Statistics, Dec
     let rpc_type_id = u.u16_array()?;
     let rpc_type_cnt = u.u32_array()?;
     let rpc_type_time = u.u64_array()?;
+    let rpc_queue_enabled = protocol >= Protocol::V25_11 && u.u8()? != 0;
+    let queues = if rpc_queue_enabled {
+        let rpc_type_queued = u.u16_array()?;
+        let rpc_type_dropped = u.u64_array()?;
+        let rpc_type_cycle_last = u.u16_array()?;
+        let rpc_type_cycle_max = u.u16_array()?;
+        rpc_type_queued
+            .into_iter()
+            .zip(rpc_type_dropped)
+            .zip(rpc_type_cycle_last)
+            .zip(rpc_type_cycle_max)
+            .map(
+                |(((queued, dropped), cycle_last), cycle_max)| RpcQueueStatistics {
+                    queued,
+                    dropped,
+                    cycle_last,
+                    cycle_max,
+                },
+            )
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut queues = queues.into_iter();
     let _rpc_user_size = u.u32()?;
     let rpc_user_id = u.u32_array()?;
     let rpc_user_cnt = u.u32_array()?;
@@ -167,6 +200,7 @@ pub(crate) fn decode(body: &[u8], _protocol: Protocol) -> Result<Statistics, Dec
                 message: MessageType(id),
                 count,
                 time: microseconds(time),
+                queue: queues.next(),
             })
             .collect(),
         rpcs_by_user: rpc_user_id
@@ -203,16 +237,26 @@ mod tests {
     use super::*;
 
     const FIXTURE: &[u8] = include_bytes!("../../tests/fixtures/23.11/statistics.bin");
+    const FIXTURE_25_11: &[u8] = include_bytes!("../../tests/fixtures/25.11/statistics.bin");
 
     #[test]
     fn decodes_the_private_clusters_statistics() {
         insta::assert_debug_snapshot!(decode(FIXTURE, Protocol::V23_11).unwrap());
+        insta::assert_debug_snapshot!(
+            "statistics_25_11",
+            decode(FIXTURE_25_11, Protocol::V25_11).unwrap()
+        );
     }
 
     #[test]
     fn a_cut_reply_fails_without_panicking() {
-        for len in 0..FIXTURE.len() {
-            assert!(decode(&FIXTURE[..len], Protocol::V23_11).is_err(), "{len}");
+        for (fixture, protocol) in [
+            (FIXTURE, Protocol::V23_11),
+            (FIXTURE_25_11, Protocol::V25_11),
+        ] {
+            for len in 0..fixture.len() {
+                assert!(decode(&fixture[..len], protocol).is_err(), "{len}");
+            }
         }
     }
 }

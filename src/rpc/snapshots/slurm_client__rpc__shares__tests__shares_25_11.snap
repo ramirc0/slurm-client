@@ -1,0 +1,494 @@
+---
+source: src/rpc/shares.rs
+expression: "decode(FIXTURE_25_11, Protocol::V25_11).unwrap()"
+---
+Shares {
+    total_shares: 0,
+    associations: [
+        AssociationShares {
+            id: 1,
+            cluster: Some(
+                "test",
+            ),
+            name: "root",
+            parent: None,
+            partition: None,
+            is_user: false,
+            raw_shares: None,
+            normalized_shares: Some(
+                2.3283064376228985e-10,
+            ),
+            raw_usage: 0,
+            normalized_usage: None,
+            effective_usage: Some(
+                1.0,
+            ),
+            fair_share: Some(
+                0.0,
+            ),
+            level_fair_share: None,
+            tres: [
+                TresShares {
+                    name: "cpu",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "mem",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "energy",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "node",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "billing",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "fs/disk",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "vmem",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "pages",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+            ],
+        },
+        AssociationShares {
+            id: 2,
+            cluster: Some(
+                "test",
+            ),
+            name: "root",
+            parent: Some(
+                "root",
+            ),
+            partition: None,
+            is_user: true,
+            raw_shares: Some(
+                Count(
+                    1,
+                ),
+            ),
+            normalized_shares: Some(
+                0.5,
+            ),
+            raw_usage: 0,
+            normalized_usage: Some(
+                0.0,
+            ),
+            effective_usage: Some(
+                0.0,
+            ),
+            fair_share: Some(
+                1.0,
+            ),
+            level_fair_share: Some(
+                inf,
+            ),
+            tres: [
+                TresShares {
+                    name: "cpu",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "mem",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "energy",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "node",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "billing",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "fs/disk",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "vmem",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "pages",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+            ],
+        },
+        AssociationShares {
+            id: 3,
+            cluster: Some(
+                "test",
+            ),
+            name: "lab",
+            parent: Some(
+                "root",
+            ),
+            partition: None,
+            is_user: false,
+            raw_shares: Some(
+                Count(
+                    1,
+                ),
+            ),
+            normalized_shares: Some(
+                0.5,
+            ),
+            raw_usage: 0,
+            normalized_usage: Some(
+                0.0,
+            ),
+            effective_usage: Some(
+                0.0,
+            ),
+            fair_share: Some(
+                0.0,
+            ),
+            level_fair_share: Some(
+                inf,
+            ),
+            tres: [
+                TresShares {
+                    name: "cpu",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "mem",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "energy",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "node",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "billing",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "fs/disk",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "vmem",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "pages",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+            ],
+        },
+        AssociationShares {
+            id: 4,
+            cluster: Some(
+                "test",
+            ),
+            name: "alice",
+            parent: Some(
+                "lab",
+            ),
+            partition: None,
+            is_user: true,
+            raw_shares: Some(
+                Count(
+                    1,
+                ),
+            ),
+            normalized_shares: Some(
+                0.5,
+            ),
+            raw_usage: 0,
+            normalized_usage: Some(
+                0.0,
+            ),
+            effective_usage: Some(
+                0.0,
+            ),
+            fair_share: Some(
+                1.0,
+            ),
+            level_fair_share: Some(
+                inf,
+            ),
+            tres: [
+                TresShares {
+                    name: "cpu",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "mem",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "energy",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "node",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "billing",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "fs/disk",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "vmem",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "pages",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+            ],
+        },
+        AssociationShares {
+            id: 5,
+            cluster: Some(
+                "test",
+            ),
+            name: "bob",
+            parent: Some(
+                "lab",
+            ),
+            partition: None,
+            is_user: true,
+            raw_shares: Some(
+                Count(
+                    1,
+                ),
+            ),
+            normalized_shares: Some(
+                0.5,
+            ),
+            raw_usage: 0,
+            normalized_usage: Some(
+                0.0,
+            ),
+            effective_usage: Some(
+                0.0,
+            ),
+            fair_share: Some(
+                1.0,
+            ),
+            level_fair_share: Some(
+                inf,
+            ),
+            tres: [
+                TresShares {
+                    name: "cpu",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "mem",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "energy",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "node",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "billing",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "fs/disk",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "vmem",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+                TresShares {
+                    name: "pages",
+                    running_seconds: 0,
+                    group_minutes: Some(
+                        Unlimited,
+                    ),
+                    raw_usage: 0.0,
+                },
+            ],
+        },
+    ],
+}

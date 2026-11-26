@@ -61,6 +61,9 @@ impl fmt::Display for JobId {
 pub struct Job {
     /// The job's number.
     pub id: JobId,
+    /// The job's SLUID, the identifier Slurm gives each job across clusters. Slurm 25.11 and
+    /// later.
+    pub sluid: Option<u64>,
     /// The array the job is a task of.
     pub array_job_id: Option<JobId>,
     /// The job's task number in its array.
@@ -97,13 +100,13 @@ pub struct Job {
     pub batch: bool,
     /// Why the job waits or why it ended.
     pub state_reason: StateReason,
-    /// Slurm's `power_flags` for the job.
+    /// Slurm's `power_flags` for the job. Slurm 25.11 sends none.
     pub power_flags: u8,
     /// Whether the job's nodes reboot before it starts.
     pub reboot: bool,
     /// How many times the job was restarted.
     pub restart_count: u16,
-    /// The `SHOW_*` flags the controller answered with.
+    /// The `SHOW_*` flags the controller answered with. Slurm 25.11 sends none.
     pub show_flags: u16,
     /// When the job must have ended.
     pub deadline: Option<SystemTime>,
@@ -137,6 +140,9 @@ pub struct Job {
     pub preempt_time: Option<SystemTime>,
     /// The job's priority. Zero is held.
     pub priority: u32,
+    /// The job's priority in each partition it may run in, for a job submitted to several. Slurm
+    /// 25.11 and later.
+    pub partition_priorities: Vec<(String, u32)>,
     /// What the job is billed for, by the partition's billing weights.
     pub billable_tres: Option<f64>,
     /// The cluster the job runs on.
@@ -175,10 +181,14 @@ pub struct Job {
     pub preemptable_time: Option<SystemTime>,
     /// The licenses the job holds or asks for.
     pub licenses: Option<String>,
+    /// The licenses the job holds. Slurm 25.11 and later.
+    pub licenses_allocated: Option<String>,
     /// A fuller account of `state_reason`.
     pub state_description: Option<String>,
     /// The reservation the job runs in.
     pub reservation: Option<String>,
+    /// The ports held for the job. Slurm 25.11 and later.
+    pub reserved_ports: Option<String>,
     /// The job's multi-category security label.
     pub mcs_label: Option<String>,
     /// How the job's script ended.
@@ -218,6 +228,10 @@ pub struct Job {
     pub dependency: Option<String>,
     /// The command the job runs.
     pub command: Option<String>,
+    /// The command line that submitted the job. Slurm 25.11 and later.
+    pub submit_line: Option<String>,
+    /// The size of the topology segments the job asks for. Slurm 25.11 and later.
+    pub segment_size: Option<u16>,
     /// The CPUs the job holds, or the fewest it asks for.
     pub cpus: u32,
     /// The most CPUs the job asks for.
@@ -258,6 +272,9 @@ pub struct Job {
     pub min_memory: Option<Memory>,
     /// The temporary disk space in mebibytes the job needs on each node.
     pub min_tmp_disk_per_node: u32,
+    /// Whether a step that runs out of memory is killed, as Slurm's `oom_kill_step`. Slurm 25.11
+    /// and later.
+    pub oom_kill_step: Option<u16>,
     /// The nodes the job asks for.
     pub required_nodes: Option<String>,
     /// The indices of the required nodes in the controller's node table.
@@ -608,6 +625,12 @@ pub struct JobResources {
     pub cores: Vec<u32>,
     /// The cores the job's steps use.
     pub cores_used: Vec<u32>,
+    /// The index, among the job's nodes, of the node its next step starts on. Slurm 25.11 and
+    /// later.
+    pub next_step_node_index: Option<u32>,
+    /// The index of each of the job's nodes in the controller's node table, ascending. Slurm
+    /// 25.11 and later.
+    pub node_indices: Vec<u32>,
 }
 
 bitflags! {

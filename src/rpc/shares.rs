@@ -127,16 +127,26 @@ mod tests {
     use super::*;
 
     const FIXTURE: &[u8] = include_bytes!("../../tests/fixtures/23.11/shares.bin");
+    const FIXTURE_25_11: &[u8] = include_bytes!("../../tests/fixtures/25.11/shares.bin");
 
     #[test]
     fn decodes_the_private_clusters_shares() {
         insta::assert_debug_snapshot!(decode(FIXTURE, Protocol::V23_11).unwrap());
+        insta::assert_debug_snapshot!(
+            "shares_25_11",
+            decode(FIXTURE_25_11, Protocol::V25_11).unwrap()
+        );
     }
 
     #[test]
     fn a_cut_reply_fails_without_panicking() {
-        for len in 0..FIXTURE.len() {
-            assert!(decode(&FIXTURE[..len], Protocol::V23_11).is_err(), "{len}");
+        for (fixture, protocol) in [
+            (FIXTURE, Protocol::V23_11),
+            (FIXTURE_25_11, Protocol::V25_11),
+        ] {
+            for len in 0..fixture.len() {
+                assert!(decode(&fixture[..len], protocol).is_err(), "{len}");
+            }
         }
     }
 }

@@ -62,10 +62,23 @@ impl fmt::Display for StepId {
 pub struct Step {
     /// The job the step belongs to.
     pub job_id: JobId,
+    /// The job's SLUID, the identifier Slurm gives each job across clusters. Slurm 25.11 and
+    /// later.
+    pub sluid: Option<u64>,
     /// Which of the job's steps this is.
     pub id: StepId,
     /// The component of a heterogeneous step.
     pub het_component: Option<u32>,
+    /// The job's name. Slurm 25.11 and later.
+    pub job_name: Option<String>,
+    /// The step's working directory. Slurm 25.11 and later.
+    pub work_dir: Option<String>,
+    /// Where the step's standard error goes. Slurm 25.11 and later.
+    pub std_err: Option<String>,
+    /// Where the step's standard input comes from. Slurm 25.11 and later.
+    pub std_in: Option<String>,
+    /// Where the step's standard output goes. Slurm 25.11 and later.
+    pub std_out: Option<String>,
     /// The first job of the array the step's job belongs to.
     pub array_job_id: Option<JobId>,
     /// The job's index in that array.

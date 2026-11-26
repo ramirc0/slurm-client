@@ -1,0 +1,180 @@
+---
+source: src/rpc/steps.rs
+expression: "decode(FIXTURE_25_11, Protocol::V25_11).unwrap()"
+---
+Listing {
+    updated: SystemTime {
+        tv_sec: 1795680949,
+        tv_nsec: 0,
+    },
+    records: [
+        Step {
+            job_id: JobId(
+                1,
+            ),
+            sluid: Some(
+                4627035594633305088,
+            ),
+            id: Batch,
+            het_component: None,
+            job_name: Some(
+                "running",
+            ),
+            work_dir: None,
+            std_err: None,
+            std_in: None,
+            std_out: None,
+            array_job_id: None,
+            array_task_id: None,
+            user_id: Uid(
+                1001,
+            ),
+            cpus: 0,
+            cpu_frequency_min: None,
+            cpu_frequency_max: None,
+            cpu_frequency_governor: None,
+            tasks: 1,
+            task_distribution: 0,
+            time_limit: Some(
+                Unlimited,
+            ),
+            state: JobState {
+                base: Running,
+                flags: JobStateFlags(
+                    0x0,
+                ),
+            },
+            srun_pid: 0,
+            srun_host: None,
+            start_time: Some(
+                SystemTime {
+                    tv_sec: 1795680946,
+                    tv_nsec: 0,
+                },
+            ),
+            run_time: 3s,
+            cluster: Some(
+                "test",
+            ),
+            container: None,
+            container_id: None,
+            partition: Some(
+                "debug",
+            ),
+            reserved_ports: None,
+            nodes: Hostlist(
+                "cluster",
+            ),
+            node_indices: [
+                0,
+            ],
+            name: Some(
+                "batch",
+            ),
+            network: None,
+            submit_line: None,
+            start_protocol_version: 11264,
+            tres_alloc: None,
+            cpus_per_tres: None,
+            mem_per_tres: None,
+            tres_bind: None,
+            tres_freq: None,
+            tres_per_step: None,
+            tres_per_node: None,
+            tres_per_socket: None,
+            tres_per_task: None,
+        },
+        Step {
+            job_id: JobId(
+                1,
+            ),
+            sluid: Some(
+                4627035594633305088,
+            ),
+            id: Number(
+                0,
+            ),
+            het_component: None,
+            job_name: Some(
+                "running",
+            ),
+            work_dir: Some(
+                "/tmp",
+            ),
+            std_err: None,
+            std_in: None,
+            std_out: None,
+            array_job_id: None,
+            array_task_id: None,
+            user_id: Uid(
+                1001,
+            ),
+            cpus: 2,
+            cpu_frequency_min: None,
+            cpu_frequency_max: None,
+            cpu_frequency_governor: None,
+            tasks: 1,
+            task_distribution: 2,
+            time_limit: Some(
+                Unlimited,
+            ),
+            state: JobState {
+                base: Running,
+                flags: JobStateFlags(
+                    0x0,
+                ),
+            },
+            srun_pid: 424,
+            srun_host: Some(
+                "cluster",
+            ),
+            start_time: Some(
+                SystemTime {
+                    tv_sec: 1795680946,
+                    tv_nsec: 0,
+                },
+            ),
+            run_time: 3s,
+            cluster: Some(
+                "test",
+            ),
+            container: None,
+            container_id: None,
+            partition: Some(
+                "debug",
+            ),
+            reserved_ports: None,
+            nodes: Hostlist(
+                "cluster",
+            ),
+            node_indices: [
+                0,
+            ],
+            name: Some(
+                "nap",
+            ),
+            network: None,
+            submit_line: Some(
+                "srun --job-name=nap sleep 3600",
+            ),
+            start_protocol_version: 11264,
+            tres_alloc: Some(
+                Tres(
+                    "cpu=2,mem=100M,node=1",
+                ),
+            ),
+            cpus_per_tres: None,
+            mem_per_tres: None,
+            tres_bind: None,
+            tres_freq: None,
+            tres_per_step: None,
+            tres_per_node: None,
+            tres_per_socket: None,
+            tres_per_task: Some(
+                Tres(
+                    "cpu=2",
+                ),
+            ),
+        },
+    ],
+}

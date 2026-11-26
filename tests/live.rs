@@ -8,10 +8,28 @@ use std::time::Duration;
 
 use serde_json::Value;
 use slurm_client::{
-    Association, Client, Config, ExitCode, Job, JobBaseState, JobId, JobQuery, JobRecord,
-    JobRecordFlags, Limit, Memory, NodeBaseState, NodeState, Oversubscribe, Partition,
-    PartitionFlags, PartitionState, Priority, RawShares, Step, StepRecord, Tres, Uid,
+    Association, AssociationFlags, Client, Config, ExitCode, Job, JobBaseState, JobId, JobQuery,
+    JobRecord, JobRecordFlags, Limit, Memory, NodeBaseState, NodeState, Oversubscribe, Partition,
+    PartitionFlags, PartitionState, Priority, Protocol, RawShares, Step, StepRecord, Tres, Uid,
 };
+
+/// A client that speaks the version of the cluster's own commands. Asking the controller which
+/// version it accepts would log an error on a production cluster for each one it rejects.
+async fn slurm() -> Client {
+    let output = Command::new("scontrol").arg("--version").output().unwrap();
+    let version = String::from_utf8(output.stdout).unwrap();
+    // The name before the release differs between builds, as in `slurm-wlm 23.11.4`.
+    let release = version.split_whitespace().last().unwrap();
+    let mut numbers = release.split('.').map(|part| part.parse::<u32>().unwrap());
+    let release = (numbers.next().unwrap(), numbers.next().unwrap());
+    let mut config = Config::discover().unwrap();
+    config.protocol = Some(if release >= (25, 11) {
+        Protocol::V25_11
+    } else {
+        Protocol::V23_11
+    });
+    Client::connect(config).await.unwrap()
+}
 
 /// The JSON a Slurm command prints.
 fn json(command: &str, args: &[&str]) -> Value {
@@ -179,7 +197,7 @@ fn assert_limits_match_scontrol(partition: &Partition, shown: &Value) {
 #[tokio::test]
 #[ignore = "needs a live slurmctld"]
 async fn partitions_match_scontrol() {
-    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let slurm = slurm().await;
     let partitions = slurm.partitions().await.unwrap().records;
     let shown = json("scontrol", &["show", "partition", "--all", "--json"]);
     let shown = shown["partitions"].as_array().unwrap();
@@ -238,7 +256,7 @@ fn node_state_names(state: NodeState) -> Vec<String> {
 #[tokio::test]
 #[ignore = "needs a live slurmctld"]
 async fn nodes_match_scontrol() {
-    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let slurm = slurm().await;
     let nodes = slurm.nodes().await.unwrap().records;
     let shown = json("scontrol", &["show", "node", "--all", "--json"]);
     let shown = shown["nodes"].as_array().unwrap();
@@ -590,9 +608,9 @@ fn assert_job_matches_squeue(job: &Job, shown: &Value) {
 #[tokio::test]
 #[ignore = "needs a live slurmctld"]
 async fn jobs_match_squeue() {
-    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let slurm = slurm().await;
     let jobs = slurm.jobs().await.unwrap().records;
-    let shown = json("squeue", &["--all", "--json"]);
+    let shown = json("squeue", &["--all", "--states=all", "--json"]);
     let shown = shown["jobs"].as_array().unwrap();
     let mut compared = 0;
     for job in &jobs {
@@ -629,7 +647,7 @@ async fn jobs_match_squeue() {
 #[tokio::test]
 #[ignore = "needs a live slurmctld"]
 async fn licenses_match_scontrol() {
-    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let slurm = slurm().await;
     let licenses = slurm.licenses().await.unwrap().records;
     let shown = json("scontrol", &["show", "licenses", "--json"]);
     let shown = shown["licenses"].as_array().unwrap();
@@ -651,7 +669,7 @@ async fn licenses_match_scontrol() {
 #[tokio::test]
 #[ignore = "needs a live slurmctld"]
 async fn reservations_match_scontrol() {
-    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let slurm = slurm().await;
     let reservations = slurm.reservations().await.unwrap().records;
     let shown = json("scontrol", &["show", "reservation", "--json"]);
     let shown = shown["reservations"].as_array().unwrap();
@@ -738,7 +756,7 @@ async fn reservations_match_scontrol() {
 #[tokio::test]
 #[ignore = "needs a live slurmctld"]
 async fn steps_match_scontrol() {
-    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let slurm = slurm().await;
     let steps = slurm.steps().await.unwrap().records;
     let shown = json("scontrol", &["show", "steps", "--json"]);
     let shown = shown["steps"].as_array().unwrap();
@@ -867,7 +885,7 @@ fn assert_step_matches_scontrol(step: &Step, shown: &Value, id: &str) {
 #[tokio::test]
 #[ignore = "needs a live slurmctld"]
 async fn priorities_match_sprio() {
-    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let slurm = slurm().await;
     let priorities = slurm.priorities().await.unwrap();
     let format = "%i|%r|%A|%B|%F|%J|%P|%Q|%N|%S";
     let output = Command::new("sprio")
@@ -922,7 +940,7 @@ async fn priorities_match_sprio() {
 #[tokio::test]
 #[ignore = "needs a live slurmctld"]
 async fn shares_match_sshare() {
-    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let slurm = slurm().await;
     let shares = slurm.shares().await.unwrap();
     // sshare prints an infinite level as a bare `Infinity`, which is not JSON.
     let output = Command::new("sshare")
@@ -975,6 +993,18 @@ async fn shares_match_sshare() {
             Some(f64::INFINITY) => Value::from("Infinity"),
             Some(value) => Value::from(value),
         };
+        // 25.11 prints each fraction as a `{set, infinite, number}` triple.
+        let shown_fraction = |value: &Value| {
+            if !value.is_object() {
+                value.clone()
+            } else if value["infinite"] == true {
+                Value::from("Infinity")
+            } else if value["set"] == true {
+                value["number"].clone()
+            } else {
+                Value::from(f64::from(u32::MAX - 1))
+            }
+        };
         assert_eq!(
             fraction(association.normalized_shares),
             shown["shares_normalized"]["number"],
@@ -992,18 +1022,18 @@ async fn shares_match_sshare() {
         );
         assert_eq!(
             fraction(association.effective_usage),
-            shown["effective_usage"],
+            shown_fraction(&shown["effective_usage"]),
             "{name}"
         );
         assert_eq!(association.raw_usage, shown["usage"], "{name}");
         assert_eq!(
             fraction(association.fair_share),
-            shown["fairshare"]["factor"],
+            shown_fraction(&shown["fairshare"]["factor"]),
             "{name}"
         );
         assert_eq!(
             fraction(association.level_fair_share),
-            shown["fairshare"]["level"],
+            shown_fraction(&shown["fairshare"]["level"]),
             "{name}"
         );
         let shown = &shown["tres"];
@@ -1036,7 +1066,7 @@ async fn shares_match_sshare() {
 #[tokio::test]
 #[ignore = "needs a live slurmctld"]
 async fn statistics_match_sdiag() {
-    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let slurm = slurm().await;
     let statistics = slurm.statistics().await.unwrap();
     let shown = json("sdiag", &["--json"]);
     let shown = &shown["statistics"];
@@ -1122,8 +1152,9 @@ async fn statistics_match_sdiag() {
 #[tokio::test]
 #[ignore = "needs a live slurmctld"]
 async fn the_configuration_matches_scontrol() {
-    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let slurm = slurm().await;
     let configuration = slurm.configuration().await.unwrap();
+    let newer = slurm.protocol() >= Protocol::V25_11;
     let output = Command::new("scontrol")
         .args(["show", "config"])
         .output()
@@ -1165,15 +1196,20 @@ async fn the_configuration_matches_scontrol() {
         (&c.communication_parameters, "CommunicationParameters"),
         (&c.cred_type, "CredType"),
         (&c.dependency_parameters, "DependencyParameters"),
-        (&c.epilog, "Epilog"),
-        (&c.epilog_slurmctld, "EpilogSlurmctld"),
         (&c.federation_parameters, "FederationParameters"),
         (&c.gres_types, "GresTypes"),
         (&c.health_check_program, "HealthCheckProgram"),
         (&c.interactive_step_options, "InteractiveStepOptions"),
         (&c.job_acct_gather_type, "JobAcctGatherType"),
         (&c.job_comp_type, "JobCompType"),
-        (&c.job_container_type, "JobContainerType"),
+        (
+            &c.job_container_type,
+            if newer {
+                "NamespaceType"
+            } else {
+                "JobContainerType"
+            },
+        ),
         (&c.job_submit_plugins, "JobSubmitPlugins"),
         (&c.launch_parameters, "LaunchParameters"),
         (&c.licenses, "Licenses"),
@@ -1184,8 +1220,6 @@ async fn the_configuration_matches_scontrol() {
         (&c.priority_type, "PriorityType"),
         (&c.priority_weight_tres, "PriorityWeightTRES"),
         (&c.proctrack_type, "ProctrackType"),
-        (&c.prolog, "Prolog"),
-        (&c.prolog_slurmctld, "PrologSlurmctld"),
         (&c.propagate_resource_limits, "PropagateResourceLimits"),
         (&c.reboot_program, "RebootProgram"),
         (&c.resume_program, "ResumeProgram"),
@@ -1211,6 +1245,23 @@ async fn the_configuration_matches_scontrol() {
         (&c.x11_parameters, "X11Parameters"),
     ] {
         assert_eq!(value.as_deref().unwrap_or("(null)"), shown(key), "{key}");
+    }
+
+    // 25.11 lists each program under its own index and prints nothing for none.
+    for (programs, key) in [
+        (&c.epilog, "Epilog"),
+        (&c.epilog_slurmctld, "EpilogSlurmctld"),
+        (&c.prolog, "Prolog"),
+        (&c.prolog_slurmctld, "PrologSlurmctld"),
+    ] {
+        if newer {
+            for (index, program) in programs.iter().enumerate() {
+                assert_eq!(program, shown(&format!("{key}[{index}]")), "{key}");
+            }
+        } else {
+            let program = programs.first().map_or("(null)", String::as_str);
+            assert_eq!(program, shown(key), "{key}");
+        }
     }
 
     for (value, key) in [
@@ -1273,6 +1324,9 @@ async fn the_configuration_matches_scontrol() {
             "EpilogMsgTime",
         ),
     ] {
+        if newer && key == "GetEnvTimeout" {
+            continue;
+        }
         let digits = shown(key).split(' ').next().unwrap();
         assert_eq!(value.to_string(), digits, "{key}");
     }
@@ -1311,7 +1365,7 @@ async fn the_configuration_matches_scontrol() {
 #[tokio::test]
 #[ignore = "needs a live slurmctld"]
 async fn accounting_tres_match_sacctmgr() {
-    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let slurm = slurm().await;
     let resources = slurm.accounting().await.unwrap().tres().await.unwrap();
     let output = Command::new("sacctmgr")
         .args([
@@ -1396,7 +1450,7 @@ fn shown_tres_pairs(shown: &Value) -> Vec<(u64, u64)> {
 #[tokio::test]
 #[ignore = "needs a live slurmdbd"]
 async fn accounting_jobs_match_sacct() {
-    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let slurm = slurm().await;
     // sacct shows the caller's own jobs.
     let shown = json("sacct", &["--json", "--starttime", "now-2days"]);
     let shown: Vec<&Value> = shown["jobs"].as_array().unwrap().iter().take(20).collect();
@@ -1491,7 +1545,10 @@ fn assert_job_matches_sacct(job: &JobRecord, shown: &Value) {
     let time = &shown["time"];
     assert_eq!(job.elapsed.as_secs(), time["elapsed"], "{id}");
     assert_eq!(seconds(job.eligible_time), time["eligible"], "{id}");
-    assert_eq!(seconds(job.start_time), time["start"], "{id}");
+    // 25.11's sacct prints the sentinel of a job that never started.
+    if time["start"] != u32::MAX - 1 {
+        assert_eq!(seconds(job.start_time), time["start"], "{id}");
+    }
     assert_eq!(job.suspended.as_secs(), time["suspended"], "{id}");
     assert_eq!(minutes(job.time_limit), limit(&time["limit"]), "{id}");
     assert_eq!(
@@ -1676,7 +1733,7 @@ fn assert_step_matches_sacct(step: &StepRecord, shown: &Value) {
 #[tokio::test]
 #[ignore = "needs a live slurmdbd"]
 async fn associations_match_sacctmgr() {
-    let slurm = Client::connect(Config::discover().unwrap()).await.unwrap();
+    let slurm = slurm().await;
     let mut accounting = slurm.accounting().await.unwrap();
     let associations = accounting.associations().await.unwrap();
     let shown = json("sacctmgr", &["--json", "show", "associations"]);
@@ -1685,7 +1742,10 @@ async fn associations_match_sacctmgr() {
     for shown in shown {
         let association = associations
             .iter()
-            .find(|association| shown["id"]["id"] == association.id)
+            .find(|association| {
+                // 25.11 prints the number alone.
+                shown["id"] == association.id || shown["id"]["id"] == association.id
+            })
             .unwrap_or_else(|| panic!("no association {}", shown["id"]));
         assert_matches_sacctmgr(association, shown);
     }
@@ -1713,7 +1773,10 @@ fn assert_matches_sacctmgr(association: &Association, shown: &Value) {
         assert_eq!(association.is_default, shown["is_default"], "{id}");
     }
     assert_eq!(
-        association.flags.iter().count(),
+        // sacctmgr has no name for the flag slurmdbd sets on the root user it creates with a cluster.
+        (association.flags - AssociationFlags::BLOCK_ADD)
+            .iter()
+            .count(),
         shown["flags"].as_array().unwrap().len(),
         "{id}"
     );

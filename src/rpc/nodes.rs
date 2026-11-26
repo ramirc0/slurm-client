@@ -28,7 +28,14 @@ pub(crate) fn decode(body: &[u8], protocol: Protocol) -> Result<Listing<Node>, D
     let u = &mut Unpack::new(body);
     let record_count = u.u32()?;
     let last_update = u.time()?;
-    let records = u.records(record_count, |u| node(u, protocol))?;
+    // Since 25.11 the controller sends no record for a node the caller may not see.
+    let hidden_nodes = if protocol >= Protocol::V25_11 {
+        u.bitmap()?.unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let hidden = u32::try_from(hidden_nodes.len()).unwrap_or(u32::MAX);
+    let records = u.records(record_count.saturating_sub(hidden), |u| node(u, protocol))?;
     u.finish()?;
     Ok(Listing {
         updated: instant(last_update),
@@ -53,11 +60,16 @@ fn state(node_state: u32) -> NodeState {
 }
 
 /// `_unpack_node_info_members`.
-fn node(u: &mut Unpack, _protocol: Protocol) -> Result<Node, DecodeError> {
+fn node(u: &mut Unpack, protocol: Protocol) -> Result<Node, DecodeError> {
     let name = u.str()?.unwrap_or_default();
     let node_hostname = u.str()?;
     let node_addr = u.str()?;
     let bcast_address = u.str()?;
+    let cert_flags = if protocol >= Protocol::V25_11 {
+        u.u16()?
+    } else {
+        0
+    };
     let port = u.u16()?;
     let next_state = u.u32()?;
     let node_state = u.u32()?;
@@ -69,6 +81,11 @@ fn node(u: &mut Unpack, _protocol: Protocol) -> Result<Node, DecodeError> {
     let threads = u.u16()?;
     let real_memory = u.u64()?;
     let tmp_disk = u.u32()?;
+    let gpu_spec = if protocol >= Protocol::V25_11 {
+        u.str()?
+    } else {
+        None
+    };
     let mcs_label = u.str()?;
     let owner = u.opt_u32()?;
     let core_spec_cnt = u.u16()?;
@@ -79,26 +96,42 @@ fn node(u: &mut Unpack, _protocol: Protocol) -> Result<Node, DecodeError> {
     let cpu_load = u.opt_u32()?;
     let free_mem = u.opt_u64()?;
     let weight = u.u32()?;
+    let res_cores_per_gpu = if protocol >= Protocol::V25_11 {
+        u.u16()?
+    } else {
+        0
+    };
     let reason_uid = u.opt_u32()?;
     let boot_time = u.opt_time()?;
     let last_busy = u.opt_time()?;
     let reason_time = u.opt_time()?;
     let resume_after = u.opt_time()?;
     let slurmd_start_time = u.opt_time()?;
+    let cert_last_renewal = if protocol >= Protocol::V25_11 {
+        u.opt_time()?
+    } else {
+        None
+    };
 
-    // select_g_select_nodeinfo_unpack
-    let offset = u.offset();
-    let plugin_id = u.u32()?;
-    if !matches!(plugin_id, SELECT_LINEAR | SELECT_CONS_TRES) {
-        return Err(DecodeError::Unsupported {
-            offset,
-            what: "select plugin",
-        });
+    // Until 25.11 these come through `select_g_select_nodeinfo_unpack`, behind the plugin's ID.
+    if protocol < Protocol::V25_11 {
+        let offset = u.offset();
+        let plugin_id = u.u32()?;
+        if !matches!(plugin_id, SELECT_LINEAR | SELECT_CONS_TRES) {
+            return Err(DecodeError::Unsupported {
+                offset,
+                what: "select plugin",
+            });
+        }
     }
     let alloc_cpus = u.u16()?;
     let alloc_memory = u.u64()?;
     let tres_alloc_fmt_str = u.str()?;
-    let tres_alloc_weighted = u.double()?;
+    let tres_alloc_weighted = if protocol >= Protocol::V25_11 {
+        0.0
+    } else {
+        u.double()?
+    };
 
     let arch = u.str()?;
     let features = u.csv()?;
@@ -111,6 +144,11 @@ fn node(u: &mut Unpack, _protocol: Protocol) -> Result<Node, DecodeError> {
     let extra = u.str()?;
     let instance_id = u.str()?;
     let instance_type = u.str()?;
+    let parameters = if protocol >= Protocol::V25_11 {
+        u.str()?
+    } else {
+        None
+    };
     let reason = u.str()?;
 
     // acct_gather_energy_unpack
@@ -121,19 +159,32 @@ fn node(u: &mut Unpack, _protocol: Protocol) -> Result<Node, DecodeError> {
         current_watts: u.opt_u32()?,
         previous_consumed_energy: u.u64()?,
         poll_time: u.opt_time()?,
+        slurmd_start_time: if protocol >= Protocol::V25_11 {
+            u.opt_time()?
+        } else {
+            None
+        },
     };
-    // ext_sensors_data_unpack
-    let external_sensors = ExternalSensors {
-        consumed_energy: u.opt_u64()?,
-        temperature: u.opt_u32()?,
-        energy_update_time: u.opt_time()?,
-        current_watts: u.opt_u32()?,
+    // 25.11 dropped `ext_sensors_data_unpack` and `power_mgmt_data_unpack`.
+    let (external_sensors, cap_watts) = if protocol >= Protocol::V25_11 {
+        (ExternalSensors::default(), None)
+    } else {
+        let external_sensors = ExternalSensors {
+            consumed_energy: u.opt_u64()?,
+            temperature: u.opt_u32()?,
+            energy_update_time: u.opt_time()?,
+            current_watts: u.opt_u32()?,
+        };
+        (external_sensors, u.opt_u32()?)
     };
-    // power_mgmt_data_unpack
-    let cap_watts = u.opt_u32()?;
 
     let tres_fmt_str = u.str()?;
     let resv_name = u.str()?;
+    let topology_str = if protocol >= Protocol::V25_11 {
+        u.str()?
+    } else {
+        None
+    };
 
     // The controller reports a partly allocated node as allocated or idle. libslurm's
     // `_set_node_mixed_op` turns it into mixed for scontrol and sinfo, and so does this.
@@ -198,6 +249,12 @@ fn node(u: &mut Unpack, _protocol: Protocol) -> Result<Node, DecodeError> {
         power_cap: cap_watts,
         tres: tres_fmt_str.map(Tres::from),
         reservation: resv_name,
+        certificate_flags: cert_flags,
+        certificate_renewed: cert_last_renewal,
+        gpu_cores: gpu_spec,
+        reserved_cores_per_gpu: res_cores_per_gpu,
+        parameters,
+        topology: topology_str,
     })
 }
 
@@ -206,16 +263,26 @@ mod tests {
     use super::*;
 
     const FIXTURE: &[u8] = include_bytes!("../../tests/fixtures/23.11/nodes.bin");
+    const FIXTURE_25_11: &[u8] = include_bytes!("../../tests/fixtures/25.11/nodes.bin");
 
     #[test]
     fn decodes_the_private_clusters_node() {
         insta::assert_debug_snapshot!(decode(FIXTURE, Protocol::V23_11).unwrap());
+        insta::assert_debug_snapshot!(
+            "nodes_25_11",
+            decode(FIXTURE_25_11, Protocol::V25_11).unwrap()
+        );
     }
 
     #[test]
     fn a_cut_reply_fails_without_panicking() {
-        for len in 0..FIXTURE.len() {
-            assert!(decode(&FIXTURE[..len], Protocol::V23_11).is_err(), "{len}");
+        for (fixture, protocol) in [
+            (FIXTURE, Protocol::V23_11),
+            (FIXTURE_25_11, Protocol::V25_11),
+        ] {
+            for len in 0..fixture.len() {
+                assert!(decode(&fixture[..len], protocol).is_err(), "{len}");
+            }
         }
     }
 

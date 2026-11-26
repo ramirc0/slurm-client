@@ -84,6 +84,7 @@ Statistics {
             ),
             count: 1,
             time: 110µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -91,6 +92,7 @@ Statistics {
             ),
             count: 2,
             time: 235µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -98,6 +100,7 @@ Statistics {
             ),
             count: 15,
             time: 527µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -105,6 +108,7 @@ Statistics {
             ),
             count: 2,
             time: 147µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -112,6 +116,7 @@ Statistics {
             ),
             count: 7,
             time: 1.955ms,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -119,6 +124,7 @@ Statistics {
             ),
             count: 16,
             time: 936µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -126,6 +132,7 @@ Statistics {
             ),
             count: 3,
             time: 91µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -133,6 +140,7 @@ Statistics {
             ),
             count: 2,
             time: 52µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -140,6 +148,7 @@ Statistics {
             ),
             count: 2,
             time: 174µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -147,6 +156,7 @@ Statistics {
             ),
             count: 2,
             time: 496µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -154,6 +164,7 @@ Statistics {
             ),
             count: 1,
             time: 37µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -161,6 +172,7 @@ Statistics {
             ),
             count: 1,
             time: 78µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -168,6 +180,7 @@ Statistics {
             ),
             count: 1,
             time: 89µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -175,6 +188,7 @@ Statistics {
             ),
             count: 1,
             time: 161µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -182,6 +196,7 @@ Statistics {
             ),
             count: 1,
             time: 106µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -189,6 +204,7 @@ Statistics {
             ),
             count: 1,
             time: 74µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -196,6 +212,7 @@ Statistics {
             ),
             count: 1,
             time: 17µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -203,6 +220,7 @@ Statistics {
             ),
             count: 1,
             time: 27µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -210,6 +228,7 @@ Statistics {
             ),
             count: 1,
             time: 16µs,
+            queue: None,
         },
         MessageStatistics {
             message: MessageType(
@@ -217,6 +236,7 @@ Statistics {
             ),
             count: 1,
             time: 28µs,
+            queue: None,
         },
     ],
     rpcs_by_user: [

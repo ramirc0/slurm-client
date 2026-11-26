@@ -1,0 +1,66 @@
+---
+source: src/rpc/reservations.rs
+expression: "decode(FIXTURE_25_11, Protocol::V25_11).unwrap()"
+---
+Listing {
+    updated: SystemTime {
+        tv_sec: 1795680949,
+        tv_nsec: 0,
+    },
+    records: [
+        Reservation {
+            name: "maint",
+            accounts: [],
+            users: [
+                "alice",
+                "bob",
+            ],
+            groups: [],
+            qos: [],
+            allowed_partitions: [],
+            burst_buffer: None,
+            comment: Some(
+                "power work",
+            ),
+            core_count: 4,
+            cores: [],
+            start_time: Some(
+                SystemTime {
+                    tv_sec: 1893456000,
+                    tv_nsec: 0,
+                },
+            ),
+            end_time: Some(
+                SystemTime {
+                    tv_sec: 1893463200,
+                    tv_nsec: 0,
+                },
+            ),
+            features: None,
+            flags: ReservationFlags(
+                MAINT | IGNORE_JOBS | SPEC_NODES | PURGE_COMP,
+            ),
+            licenses: Some(
+                "matlab:2",
+            ),
+            max_start_delay: None,
+            node_count: 1,
+            nodes: Hostlist(
+                "cluster",
+            ),
+            node_indices: [
+                0,
+            ],
+            partition: None,
+            purge_after: Some(
+                600s,
+            ),
+            watts: None,
+            tres: Some(
+                Tres(
+                    "cpu=4",
+                ),
+            ),
+        },
+    ],
+}

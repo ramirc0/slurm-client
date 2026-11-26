@@ -8,7 +8,7 @@ A Rust client for the Slurm workload manager that speaks Slurm's own RPC protoco
 
 Each call returns typed records that hold every field Slurm sends. Unset values are `None`, and Slurm's "infinite" is `Limit::Unlimited`.
 
-The client speaks the protocol of Slurm 23.11, which controllers from 23.11 through 25.05 accept. It reads partitions, nodes, jobs, job steps, reservations and licenses. It also reads job priorities, fair-share data, the controller's statistics and the cluster configuration. From slurmdbd it reads the trackable resources, the associations with their limits, and the accounting records of jobs with their steps.
+The client speaks two versions of the protocol. Slurm 25.11's serves controllers from 25.11 on, and Slurm 23.11's serves those from 23.11 through 25.05. `Client::connect` tries the newer one first. A field that only one version sends is `None` or empty under the other. It reads partitions, nodes, jobs, job steps, reservations and licenses. It also reads job priorities, fair-share data, the controller's statistics and the cluster configuration. From slurmdbd it reads the trackable resources, the associations with their limits, and the accounting records of jobs with their steps.
 
 ## Getting Started
 
@@ -61,13 +61,18 @@ just check                # format, lint, docs, unit tests
 just cluster-check        # tests inside a private one-node cluster in Docker
 just live-check           # read-only comparison against this host's cluster
 just cluster-live-check   # the same comparison inside the private cluster
+just anchors-check        # both cluster recipes, for Slurm 23.11 and 25.11
 ```
 
-`just fixtures` records reply bodies from the private cluster into `tests/fixtures`.
+The cluster recipes take a Slurm tag, such as `just cluster-check slurm-25-11-9-1`.
+
+`just fixtures` records reply bodies from the private cluster into `tests/fixtures/23.11`. `just fixtures slurm-25-11-9-1 25.11` records the other version's.
 
 ## Help
 
 `Error::Unreachable` with "unexpected end of file" means the controller closed the connection without a reply. It does that when it rejects the protocol version, the credential or the message hash. The controller's log says which.
+
+A controller logs an error for each protocol version it rejects. A tool that runs for long or connects often SHOULD set `Config::protocol`, so `Client::connect` does not ask.
 
 `Error::Unreachable` with "no reply within 10s" from slurmdbd means the query outlasted `Config::timeout`. A week of jobs with their steps on a busy cluster can take minutes. Narrow the query, call `JobQuery::without_steps`, or raise the timeout.
 

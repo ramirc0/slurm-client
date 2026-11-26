@@ -228,6 +228,37 @@ pub struct MessageStatistics {
     pub count: u32,
     /// How long they took together.
     pub time: Duration,
+    /// How the controller queues calls of this type. Slurm 25.11 and later, when the controller
+    /// queues calls.
+    pub queue: Option<RpcQueueStatistics>,
+}
+
+/// How the controller queues the calls of one message type, with what Slurm's `sdiag` shows of
+/// its RPC queue.
+///
+/// # Examples
+///
+/// ```no_run
+/// # async fn show(slurm: &slurm_client::Client) -> Result<(), slurm_client::Error> {
+/// for rpc in slurm.statistics().await?.rpcs_by_type {
+///     if let Some(queue) = rpc.queue {
+///         println!("{}: {} waiting, {} dropped", rpc.message, queue.queued, queue.dropped);
+///     }
+/// }
+/// # Ok(())
+/// # }
+/// ```
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct RpcQueueStatistics {
+    /// How many calls wait in the queue.
+    pub queued: u16,
+    /// How many calls the controller dropped because the queue was full.
+    pub dropped: u64,
+    /// How many calls the last cycle served.
+    pub cycle_last: u16,
+    /// The most calls one cycle served.
+    pub cycle_max: u16,
 }
 
 /// The calls of one user that the controller has served.

@@ -2,6 +2,8 @@
 
 use std::time::SystemTime;
 
+use crate::hostlist::Hostlist;
+
 /// One license, with every field of Slurm's `slurm_license_info_t`.
 ///
 /// # Examples
@@ -35,4 +37,9 @@ pub struct License {
     pub last_deficit: u32,
     /// When the license server last reported, for a remote license.
     pub last_update: Option<SystemTime>,
+    /// The license's mode as a hierarchical resource, as Slurm's `HRES_MODE_*` value. Zero is
+    /// off. Slurm 25.11 and later.
+    pub hierarchy_mode: u8,
+    /// The nodes a hierarchical resource belongs to. Slurm 25.11 and later.
+    pub nodes: Option<Hostlist>,
 }

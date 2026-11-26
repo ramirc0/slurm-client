@@ -15,13 +15,11 @@ use crate::user::Uid;
 
 /// A request for every step of every job, whatever its last update. `NO_VAL` in each part of the
 /// step ID matches any.
-pub(crate) fn request(_protocol: Protocol) -> Vec<u8> {
+pub(crate) fn request(protocol: Protocol) -> Vec<u8> {
     let mut body = Pack::default();
-    body.time(0)
-        .u32(NO_VAL)
-        .u32(NO_VAL)
-        .u32(NO_VAL)
-        .u16(SHOW_ALL);
+    body.time(0);
+    super::step_id(&mut body, protocol, NO_VAL, NO_VAL, NO_VAL);
+    body.u16(SHOW_ALL);
     body.into_bytes()
 }
 
@@ -31,6 +29,18 @@ pub(crate) fn decode(body: &[u8], protocol: Protocol) -> Result<Listing<Step>, D
     let job_step_count = u.u32()?;
     let last_update = u.time()?;
     let records = u.records(job_step_count, |u| step(u, protocol))?;
+    // Jobs whose steps a step manager on their node holds, which this list then lacks. Asking
+    // those managers is libslurm's `slurm_get_job_steps`, which this crate does not do.
+    if protocol >= Protocol::V25_11 {
+        let _stepmgr_jobs = u.list(|u| {
+            let _sluid = u.u64()?;
+            let _job_id = u.u32()?;
+            let _step_id = u.u32()?;
+            let _step_het_comp = u.u32()?;
+            let _stepmgr = u.str()?;
+            Ok(())
+        })?;
+    }
     u.finish()?;
     Ok(Listing {
         updated: instant(last_update),
@@ -50,9 +60,14 @@ pub(super) fn step_id_of(step_id: u32) -> StepId {
 }
 
 /// `_unpack_job_step_info_members`.
-fn step(u: &mut Unpack, _protocol: Protocol) -> Result<Step, DecodeError> {
+fn step(u: &mut Unpack, protocol: Protocol) -> Result<Step, DecodeError> {
     let array_job_id = u.u32()?;
     let array_task_id = u.opt_u32()?;
+    let sluid = if protocol >= Protocol::V25_11 {
+        u.u64()?
+    } else {
+        0
+    };
     let job_id = u.u32()?;
     let step_id = u.u32()?;
     let step_het_comp = u.opt_u32()?;
@@ -82,6 +97,11 @@ fn step(u: &mut Unpack, _protocol: Protocol) -> Result<Step, DecodeError> {
     let start_protocol_ver = u.u16()?;
     let cpus_per_tres = u.str()?;
     let mem_per_tres = u.str()?;
+    let (job_name, cwd, std_err, std_in, std_out) = if protocol >= Protocol::V25_11 {
+        (u.str()?, u.str()?, u.str()?, u.str()?, u.str()?)
+    } else {
+        (None, None, None, None, None)
+    };
     let submit_line = u.str()?;
     let tres_bind = u.str()?;
     let tres_freq = u.str()?;
@@ -92,6 +112,12 @@ fn step(u: &mut Unpack, _protocol: Protocol) -> Result<Step, DecodeError> {
 
     Ok(Step {
         job_id: JobId(job_id),
+        sluid: nonzero(sluid),
+        job_name,
+        work_dir: cwd,
+        std_err,
+        std_in,
+        std_out,
         id: step_id_of(step_id),
         het_component: step_het_comp,
         array_job_id: nonzero(array_job_id).map(JobId),
@@ -137,16 +163,26 @@ mod tests {
     use super::*;
 
     const FIXTURE: &[u8] = include_bytes!("../../tests/fixtures/23.11/steps.bin");
+    const FIXTURE_25_11: &[u8] = include_bytes!("../../tests/fixtures/25.11/steps.bin");
 
     #[test]
     fn decodes_the_private_clusters_steps() {
         insta::assert_debug_snapshot!(decode(FIXTURE, Protocol::V23_11).unwrap());
+        insta::assert_debug_snapshot!(
+            "steps_25_11",
+            decode(FIXTURE_25_11, Protocol::V25_11).unwrap()
+        );
     }
 
     #[test]
     fn a_cut_reply_fails_without_panicking() {
-        for len in 0..FIXTURE.len() {
-            assert!(decode(&FIXTURE[..len], Protocol::V23_11).is_err(), "{len}");
+        for (fixture, protocol) in [
+            (FIXTURE, Protocol::V23_11),
+            (FIXTURE_25_11, Protocol::V25_11),
+        ] {
+            for len in 0..fixture.len() {
+                assert!(decode(&fixture[..len], protocol).is_err(), "{len}");
+            }
         }
     }
 }

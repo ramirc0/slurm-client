@@ -58,7 +58,7 @@ pub(super) fn job_default(u: &mut Unpack) -> Result<JobDefault, DecodeError> {
 }
 
 /// `_unpack_partition_info_members`.
-fn partition(u: &mut Unpack, _protocol: Protocol) -> Result<Partition, DecodeError> {
+fn partition(u: &mut Unpack, protocol: Protocol) -> Result<Partition, DecodeError> {
     let name = u.str()?.unwrap_or_default();
     let cpu_bind = u.u32()?;
     let grace_time = u.u32()?;
@@ -72,7 +72,11 @@ fn partition(u: &mut Unpack, _protocol: Protocol) -> Result<Partition, DecodeErr
     let max_cpus_per_node = u.limit_u32()?;
     let max_cpus_per_socket = u.limit_u32()?;
     let max_mem_per_cpu = u.opt_u64()?;
-    let flags = u.u16()?;
+    let flags = if protocol >= Protocol::V25_11 {
+        u.u32()?
+    } else {
+        u32::from(u.u16()?)
+    };
     let max_share = u.u16()?;
     let over_time_limit = u.limit_u16()?;
     let preempt_mode = u.u16()?;
@@ -95,6 +99,11 @@ fn partition(u: &mut Unpack, _protocol: Protocol) -> Result<Partition, DecodeErr
     let nodesets = u.csv()?;
     let node_inx = u.bitmap()?.unwrap_or_default();
     let billing_weights_str = u.str()?;
+    let topology_name = if protocol >= Protocol::V25_11 {
+        u.str()?
+    } else {
+        None
+    };
     let tres_fmt_str = u.str()?;
     let job_defaults_list = u.list(job_default)?;
 
@@ -148,6 +157,7 @@ fn partition(u: &mut Unpack, _protocol: Protocol) -> Result<Partition, DecodeErr
         nodesets,
         node_indices: node_inx,
         billing_weights: billing_weights_str,
+        topology: topology_name,
         tres: tres_fmt_str.map(Tres::from),
         job_defaults: job_defaults_list,
     })
@@ -158,16 +168,26 @@ mod tests {
     use super::*;
 
     const FIXTURE: &[u8] = include_bytes!("../../tests/fixtures/23.11/partitions.bin");
+    const FIXTURE_25_11: &[u8] = include_bytes!("../../tests/fixtures/25.11/partitions.bin");
 
     #[test]
     fn decodes_the_private_clusters_partitions() {
         insta::assert_debug_snapshot!(decode(FIXTURE, Protocol::V23_11).unwrap());
+        insta::assert_debug_snapshot!(
+            "partitions_25_11",
+            decode(FIXTURE_25_11, Protocol::V25_11).unwrap()
+        );
     }
 
     #[test]
     fn a_cut_reply_fails_without_panicking() {
-        for len in 0..FIXTURE.len() {
-            assert!(decode(&FIXTURE[..len], Protocol::V23_11).is_err(), "{len}");
+        for (fixture, protocol) in [
+            (FIXTURE, Protocol::V23_11),
+            (FIXTURE_25_11, Protocol::V25_11),
+        ] {
+            for len in 0..fixture.len() {
+                assert!(decode(&fixture[..len], protocol).is_err(), "{len}");
+            }
         }
     }
 }

@@ -223,7 +223,8 @@ impl JobQuery {
 pub struct JobRecord {
     /// The job's number.
     pub id: JobId,
-    /// The record's row in slurmdbd's job table. A requeued job has one row for each attempt.
+    /// The record's key in slurmdbd's job table. A requeued job has one for each attempt. Since
+    /// Slurm 25.11 it is the job's SLUID.
     pub db_index: u64,
     /// The cluster the job ran on.
     pub cluster: Option<String>,
@@ -295,6 +296,20 @@ pub struct JobRecord {
     pub priority: u32,
     /// The job's quality of service.
     pub qos_id: u32,
+    /// The qualities of service the job asked for. Slurm 25.11 and later.
+    pub qos_requested: Option<String>,
+    /// How many times the job was restarted. Slurm 25.11 and later.
+    pub restart_count: u16,
+    /// The reservations the job asked for. Slurm 25.11 and later.
+    pub reservation_requested: Option<String>,
+    /// The size of the topology segments the job asked for. Slurm 25.11 and later.
+    pub segment_size: Option<u16>,
+    /// Where the job's standard error went. Slurm 25.11 and later.
+    pub std_err: Option<String>,
+    /// Where the job's standard input came from. Slurm 25.11 and later.
+    pub std_in: Option<String>,
+    /// Where the job's standard output went. Slurm 25.11 and later.
+    pub std_out: Option<String>,
     /// The reservation the job ran in.
     pub reservation: Option<String>,
     /// That reservation's number.
@@ -396,10 +411,23 @@ bitflags! {
 pub struct StepRecord {
     /// The job the step belongs to.
     pub job_id: JobId,
+    /// The job's SLUID, the identifier Slurm gives each job across clusters. Slurm 25.11 and
+    /// later.
+    pub sluid: Option<u64>,
     /// Which of the job's steps this is.
     pub id: StepId,
     /// The component of a heterogeneous step.
     pub het_component: Option<u32>,
+    /// The step's working directory. Slurm 25.11 and later.
+    pub work_dir: Option<String>,
+    /// Where the step's standard error went. Slurm 25.11 and later.
+    pub std_err: Option<String>,
+    /// Where the step's standard input came from. Slurm 25.11 and later.
+    pub std_in: Option<String>,
+    /// Where the step's standard output went. Slurm 25.11 and later.
+    pub std_out: Option<String>,
+    /// The step's time limit. Slurm 25.11 and later.
+    pub time_limit: Option<Limit<Duration>>,
     /// The step's name.
     pub name: Option<String>,
     /// The step's state.

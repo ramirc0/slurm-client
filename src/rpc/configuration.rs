@@ -50,9 +50,36 @@ fn plugin_settings(u: &mut Unpack) -> Result<PluginSettings, DecodeError> {
     })
 }
 
+/// A string that 25.11 added to the layout.
+fn added(u: &mut Unpack, protocol: Protocol) -> Result<Option<String>, DecodeError> {
+    if protocol >= Protocol::V25_11 {
+        u.str()
+    } else {
+        Ok(None)
+    }
+}
+
+/// A string that 25.11 dropped from the layout.
+fn dropped(u: &mut Unpack, protocol: Protocol) -> Result<Option<String>, DecodeError> {
+    if protocol >= Protocol::V25_11 {
+        Ok(None)
+    } else {
+        u.str()
+    }
+}
+
+/// The programs of a prolog or epilog setting. 25.11 allows several and packs an array.
+fn scripts(u: &mut Unpack, protocol: Protocol) -> Result<Vec<String>, DecodeError> {
+    if protocol >= Protocol::V25_11 {
+        u.str_array()
+    } else {
+        Ok(u.str()?.into_iter().collect())
+    }
+}
+
 /// Decodes a `RESPONSE_BUILD_INFO` body, as `_unpack_slurm_ctl_conf_msg` does.
 #[expect(clippy::similar_names, reason = "the walk keeps Slurm's field names")]
-pub(crate) fn decode(body: &[u8], _protocol: Protocol) -> Result<Configuration, DecodeError> {
+pub(crate) fn decode(body: &[u8], protocol: Protocol) -> Result<Configuration, DecodeError> {
     let u = &mut Unpack::new(body);
     let last_update = u.opt_time()?;
     let accounting_storage_enforce = u.u16()?;
@@ -63,7 +90,7 @@ pub(crate) fn decode(body: &[u8], _protocol: Protocol) -> Result<Configuration, 
     let accounting_storage_port = u.u16()?;
     let accounting_storage_tres = u.str()?;
     let accounting_storage_type = u.str()?;
-    let accounting_storage_user = u.str()?;
+    let accounting_storage_user = dropped(u, protocol)?;
     let acct_gather_conf = key_pairs(u)?;
     let acct_gather_energy_type = u.str()?;
     let acct_gather_filesystem_type = u.str()?;
@@ -79,7 +106,10 @@ pub(crate) fn decode(body: &[u8], _protocol: Protocol) -> Result<Configuration, 
     let bb_type = u.str()?;
     let bcast_exclude = u.str()?;
     let bcast_parameters = u.str()?;
+    let certmgr_params = added(u, protocol)?;
+    let certmgr_type = added(u, protocol)?;
     let cgroup_conf = key_pairs(u)?;
+    let cli_filter_params = added(u, protocol)?;
     let cli_filter_plugins = u.str()?;
     let cluster_name = u.str()?;
     let comm_params = u.str()?;
@@ -87,33 +117,47 @@ pub(crate) fn decode(body: &[u8], _protocol: Protocol) -> Result<Configuration, 
     let conf_flags = u.u32()?;
     let control_addr = u.str_array()?;
     let control_machine = u.str_array()?;
-    let core_spec_plugin = u.str()?;
+    let core_spec_plugin = dropped(u, protocol)?;
     let cpu_freq_def = u.opt_u32()?;
     let cpu_freq_govs = u.u32()?;
     let cred_type = u.str()?;
+    let data_parser_parameters = added(u, protocol)?;
     let def_mem_per_cpu = u.u64()?;
     let debug_flags = u.u64()?;
     let dependency_params = u.str()?;
     let eio_timeout = u.u16()?;
     let enforce_part_limits = u.u16()?;
-    let epilog = u.str()?;
+    let epilog = scripts(u, protocol)?;
     let epilog_msg_time = u.u32()?;
-    let epilog_slurmctld = u.str()?;
-    let ext_sensors_conf = key_pairs(u)?;
-    let ext_sensors_type = u.str()?;
-    let ext_sensors_freq = u.u16()?;
+    let epilog_slurmctld = scripts(u, protocol)?;
+    let epilog_timeout = if protocol >= Protocol::V25_11 {
+        u.opt_u16()?
+    } else {
+        None
+    };
+    let (ext_sensors_conf, ext_sensors_type, ext_sensors_freq) = if protocol >= Protocol::V25_11 {
+        (Vec::new(), None, 0)
+    } else {
+        (key_pairs(u)?, u.str()?, u.u16()?)
+    };
     let fed_params = u.str()?;
     let first_job_id = u.u32()?;
     let fs_dampening_factor = u.u16()?;
-    let get_env_timeout = u.u16()?;
+    let get_env_timeout = if protocol >= Protocol::V25_11 {
+        0
+    } else {
+        u.u16()?
+    };
     let gres_plugins = u.str()?;
     let group_time = u.u16()?;
     let group_force = u.u16()?;
     let gpu_freq_def = u.str()?;
+    let hash_plugin = added(u, protocol)?;
     let hash_val = u.opt_u32()?;
     let health_check_interval = u.u16()?;
     let health_check_node_state = u.u16()?;
     let health_check_program = u.str()?;
+    let http_parser_type = added(u, protocol)?;
     let inactive_limit = u.u16()?;
     let interactive_step_opts = u.str()?;
     let job_acct_gather_freq = u.str()?;
@@ -148,6 +192,7 @@ pub(crate) fn decode(body: &[u8], _protocol: Protocol) -> Result<Configuration, 
     let max_tasks_per_node = u.u16()?;
     let mcs_plugin = u.str()?;
     let mcs_plugin_params = u.str()?;
+    let metrics_type = added(u, protocol)?;
     let min_job_age = u.u32()?;
     let mpi_conf = key_pairs(u)?;
     let mpi_default = u.str()?;
@@ -156,12 +201,12 @@ pub(crate) fn decode(body: &[u8], _protocol: Protocol) -> Result<Configuration, 
     let next_job_id = u.u32()?;
     let node_features_conf = u.list(plugin_settings)?;
     let node_features_plugins = u.str()?;
-    let node_prefix = u.str()?;
+    let node_prefix = dropped(u, protocol)?;
     let over_time_limit = u.limit_u16()?;
     let plugindir = u.str()?;
     let plugstack = u.str()?;
-    let power_parameters = u.str()?;
-    let power_plugin = u.str()?;
+    let power_parameters = dropped(u, protocol)?;
+    let power_plugin = dropped(u, protocol)?;
     let preempt_mode = u.u16()?;
     let preempt_params = u.str()?;
     let preempt_type = u.str()?;
@@ -185,9 +230,19 @@ pub(crate) fn decode(body: &[u8], _protocol: Protocol) -> Result<Configuration, 
     let priority_weight_tres = u.str()?;
     let private_data = u.u16()?;
     let proctrack_type = u.str()?;
-    let prolog = u.str()?;
-    let prolog_epilog_timeout = u.opt_u16()?;
-    let prolog_slurmctld = u.str()?;
+    let prolog = scripts(u, protocol)?;
+    // Until 25.11 one `PrologEpilogTimeout` comes here, for both.
+    let prolog_epilog_timeout = if protocol >= Protocol::V25_11 {
+        epilog_timeout
+    } else {
+        u.opt_u16()?
+    };
+    let prolog_slurmctld = scripts(u, protocol)?;
+    let prolog_timeout = if protocol >= Protocol::V25_11 {
+        u.opt_u16()?
+    } else {
+        prolog_epilog_timeout
+    };
     let prolog_flags = u.u16()?;
     let propagate_prio_process = u.u16()?;
     let propagate_rlimits = u.str()?;
@@ -255,12 +310,15 @@ pub(crate) fn decode(body: &[u8], _protocol: Protocol) -> Result<Configuration, 
     let task_plugin = u.str()?;
     let task_plugin_param = u.u32()?;
     let tcp_timeout = u.u16()?;
+    let tls_params = added(u, protocol)?;
+    let tls_type = added(u, protocol)?;
     let tmp_fs = u.str()?;
     let topology_param = u.str()?;
     let topology_plugin = u.str()?;
     let tree_width = u.u16()?;
     let unkillable_program = u.str()?;
     let unkillable_timeout = u.u16()?;
+    let url_parser_type = added(u, protocol)?;
     let version = u.str()?;
     let vsize_factor = u.u16()?;
     let wait_time = u.u16()?;
@@ -400,7 +458,18 @@ pub(crate) fn decode(body: &[u8], _protocol: Protocol) -> Result<Configuration, 
         private_data,
         proctrack_type,
         prolog,
-        prolog_epilog_timeout: prolog_epilog_timeout.map(seconds),
+        prolog_timeout: prolog_timeout.map(seconds),
+        epilog_timeout: prolog_epilog_timeout.map(seconds),
+        certmgr_parameters: certmgr_params,
+        certmgr_type,
+        cli_filter_parameters: cli_filter_params,
+        data_parser_parameters,
+        hash_plugin,
+        http_parser_type,
+        metrics_type,
+        tls_parameters: tls_params,
+        tls_type,
+        url_parser_type,
         prolog_slurmctld,
         prolog_flags,
         propagate_prio_process,
@@ -488,16 +557,26 @@ mod tests {
     use super::*;
 
     const FIXTURE: &[u8] = include_bytes!("../../tests/fixtures/23.11/configuration.bin");
+    const FIXTURE_25_11: &[u8] = include_bytes!("../../tests/fixtures/25.11/configuration.bin");
 
     #[test]
     fn decodes_the_private_clusters_configuration() {
         insta::assert_debug_snapshot!(decode(FIXTURE, Protocol::V23_11).unwrap());
+        insta::assert_debug_snapshot!(
+            "configuration_25_11",
+            decode(FIXTURE_25_11, Protocol::V25_11).unwrap()
+        );
     }
 
     #[test]
     fn a_cut_reply_fails_without_panicking() {
-        for len in 0..FIXTURE.len() {
-            assert!(decode(&FIXTURE[..len], Protocol::V23_11).is_err(), "{len}");
+        for (fixture, protocol) in [
+            (FIXTURE, Protocol::V23_11),
+            (FIXTURE_25_11, Protocol::V25_11),
+        ] {
+            for len in 0..fixture.len() {
+                assert!(decode(&fixture[..len], protocol).is_err(), "{len}");
+            }
         }
     }
 }

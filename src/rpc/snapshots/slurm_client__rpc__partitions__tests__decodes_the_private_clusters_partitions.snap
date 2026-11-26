@@ -61,6 +61,7 @@ Listing {
                 0,
             ],
             billing_weights: None,
+            topology: None,
             tres: Some(
                 Tres(
                     "cpu=4,mem=4000M,node=1,billing=4",
@@ -119,6 +120,7 @@ Listing {
                 0,
             ],
             billing_weights: None,
+            topology: None,
             tres: Some(
                 Tres(
                     "cpu=4,mem=4000M,node=1,billing=4",
@@ -207,6 +209,7 @@ Listing {
             billing_weights: Some(
                 "CPU=1.0,Mem=0.25G",
             ),
+            topology: None,
             tres: Some(
                 Tres(
                     "cpu=4,mem=4000M,node=1,billing=4",

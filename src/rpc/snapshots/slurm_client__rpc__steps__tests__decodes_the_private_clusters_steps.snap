@@ -12,8 +12,14 @@ Listing {
             job_id: JobId(
                 1,
             ),
+            sluid: None,
             id: Batch,
             het_component: None,
+            job_name: None,
+            work_dir: None,
+            std_err: None,
+            std_in: None,
+            std_out: None,
             array_job_id: None,
             array_task_id: None,
             user_id: Uid(
@@ -78,10 +84,16 @@ Listing {
             job_id: JobId(
                 1,
             ),
+            sluid: None,
             id: Number(
                 0,
             ),
             het_component: None,
+            job_name: None,
+            work_dir: None,
+            std_err: None,
+            std_in: None,
+            std_out: None,
             array_job_id: None,
             array_task_id: None,
             user_id: Uid(

@@ -1,0 +1,228 @@
+---
+source: src/rpc/partitions.rs
+expression: "decode(FIXTURE_25_11, Protocol::V25_11).unwrap()"
+---
+Listing {
+    updated: SystemTime {
+        tv_sec: 1795680949,
+        tv_nsec: 0,
+    },
+    records: [
+        Partition {
+            name: "debug",
+            cpu_bind: 0,
+            grace_time: 0ns,
+            max_time: Some(
+                Finite(
+                    1800s,
+                ),
+            ),
+            default_time: None,
+            max_nodes: Some(
+                Unlimited,
+            ),
+            min_nodes: 0,
+            total_nodes: 1,
+            total_cpus: 4,
+            default_memory: None,
+            max_cpus_per_node: Some(
+                Unlimited,
+            ),
+            max_cpus_per_socket: Some(
+                Unlimited,
+            ),
+            max_memory: None,
+            flags: PartitionFlags(
+                DEFAULT | SCHEDULE_FAILED | SCHEDULE_CLEARED,
+            ),
+            oversubscribe: No,
+            over_time_limit: None,
+            preempt_mode: None,
+            priority_job_factor: 1,
+            priority_tier: 1,
+            state: Up,
+            select_type: 0,
+            resume_timeout: None,
+            suspend_timeout: None,
+            suspend_time: None,
+            allow_accounts: [],
+            allow_groups: [],
+            allow_alloc_nodes: [],
+            allow_qos: [],
+            qos: None,
+            alternate: None,
+            deny_accounts: [],
+            deny_qos: [],
+            nodes: Hostlist(
+                "cluster",
+            ),
+            nodesets: [],
+            node_indices: [
+                0,
+            ],
+            billing_weights: None,
+            topology: None,
+            tres: Some(
+                Tres(
+                    "cpu=4,mem=4000M,node=1,billing=4",
+                ),
+            ),
+            job_defaults: [],
+        },
+        Partition {
+            name: "long",
+            cpu_bind: 0,
+            grace_time: 0ns,
+            max_time: Some(
+                Unlimited,
+            ),
+            default_time: None,
+            max_nodes: Some(
+                Unlimited,
+            ),
+            min_nodes: 0,
+            total_nodes: 1,
+            total_cpus: 4,
+            default_memory: None,
+            max_cpus_per_node: Some(
+                Unlimited,
+            ),
+            max_cpus_per_socket: Some(
+                Unlimited,
+            ),
+            max_memory: None,
+            flags: PartitionFlags(
+                0x0,
+            ),
+            oversubscribe: No,
+            over_time_limit: None,
+            preempt_mode: None,
+            priority_job_factor: 1,
+            priority_tier: 1,
+            state: Up,
+            select_type: 0,
+            resume_timeout: None,
+            suspend_timeout: None,
+            suspend_time: None,
+            allow_accounts: [],
+            allow_groups: [],
+            allow_alloc_nodes: [],
+            allow_qos: [],
+            qos: None,
+            alternate: None,
+            deny_accounts: [],
+            deny_qos: [],
+            nodes: Hostlist(
+                "cluster",
+            ),
+            nodesets: [],
+            node_indices: [
+                0,
+            ],
+            billing_weights: None,
+            topology: None,
+            tres: Some(
+                Tres(
+                    "cpu=4,mem=4000M,node=1,billing=4",
+                ),
+            ),
+            job_defaults: [],
+        },
+        Partition {
+            name: "tuned",
+            cpu_bind: 0,
+            grace_time: 30s,
+            max_time: Some(
+                Finite(
+                    172800s,
+                ),
+            ),
+            default_time: Some(
+                Finite(
+                    3600s,
+                ),
+            ),
+            max_nodes: Some(
+                Finite(
+                    1,
+                ),
+            ),
+            min_nodes: 0,
+            total_nodes: 1,
+            total_cpus: 4,
+            default_memory: Some(
+                PerCpu(
+                    100,
+                ),
+            ),
+            max_cpus_per_node: Some(
+                Finite(
+                    2,
+                ),
+            ),
+            max_cpus_per_socket: Some(
+                Unlimited,
+            ),
+            max_memory: Some(
+                PerNode(
+                    2000,
+                ),
+            ),
+            flags: PartitionFlags(
+                HIDDEN,
+            ),
+            oversubscribe: Force(
+                2,
+            ),
+            over_time_limit: Some(
+                Finite(
+                    300s,
+                ),
+            ),
+            preempt_mode: None,
+            priority_job_factor: 3,
+            priority_tier: 5,
+            state: Drain,
+            select_type: 0,
+            resume_timeout: None,
+            suspend_timeout: None,
+            suspend_time: None,
+            allow_accounts: [
+                "lab",
+            ],
+            allow_groups: [],
+            allow_alloc_nodes: [],
+            allow_qos: [
+                "normal",
+            ],
+            qos: None,
+            alternate: None,
+            deny_accounts: [],
+            deny_qos: [],
+            nodes: Hostlist(
+                "cluster",
+            ),
+            nodesets: [],
+            node_indices: [
+                0,
+            ],
+            billing_weights: Some(
+                "CPU=1.0,Mem=0.25G",
+            ),
+            topology: None,
+            tres: Some(
+                Tres(
+                    "cpu=4,mem=4000M,node=1,billing=4",
+                ),
+            ),
+            job_defaults: [
+                CpusPerGpu(
+                    2,
+                ),
+                MemoryPerGpu(
+                    512,
+                ),
+            ],
+        },
+    ],
+}

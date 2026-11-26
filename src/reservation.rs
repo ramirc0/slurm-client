@@ -35,6 +35,10 @@ pub struct Reservation {
     pub users: Vec<String>,
     /// The Unix groups that may use it.
     pub groups: Vec<String>,
+    /// The qualities of service that may use it. Slurm 25.11 and later.
+    pub qos: Vec<String>,
+    /// The partitions whose jobs may use it. Slurm 25.11 and later.
+    pub allowed_partitions: Vec<String>,
     /// The burst buffer resources it holds.
     pub burst_buffer: Option<String>,
     /// The administrator's comment.
@@ -67,7 +71,7 @@ pub struct Reservation {
     /// How long it may sit idle before the controller removes it, under
     /// [`ReservationFlags::PURGE_COMP`].
     pub purge_after: Option<Duration>,
-    /// The power it holds, in watts.
+    /// The power it holds, in watts. Slurm 25.11 sends none.
     pub watts: Option<Limit<u32>>,
     /// The trackable resources it holds, such as `cpu=4`.
     pub tres: Option<Tres>,

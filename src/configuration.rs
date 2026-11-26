@@ -47,7 +47,7 @@ pub struct Configuration {
     pub accounting_storage_tres: Option<String>,
     /// `AccountingStorageType`.
     pub accounting_storage_type: Option<String>,
-    /// `AccountingStorageUser`.
+    /// `AccountingStorageUser`. Slurm 25.11 sends none.
     pub accounting_storage_user: Option<String>,
     /// The settings of `acct_gather.conf`.
     pub acct_gather_conf: Vec<(String, String)>,
@@ -95,7 +95,7 @@ pub struct Configuration {
     pub controller_addresses: Vec<String>,
     /// The host name of each controller, primary first, from `SlurmctldHost`.
     pub controller_hosts: Vec<String>,
-    /// `CoreSpecPlugin`.
+    /// `CoreSpecPlugin`. Slurm 25.11 sends none.
     pub core_spec_plugin: Option<String>,
     /// `CpuFreqDef`, as Slurm's `CPU_FREQ_*` bits.
     pub cpu_frequency_default: Option<u32>,
@@ -114,16 +114,16 @@ pub struct Configuration {
     /// `EnforcePartLimits`: 0 is `NO`, 1 is `ANY` and 2 is `ALL`.
     pub enforce_partition_limits: u16,
     /// `Epilog`.
-    pub epilog: Option<String>,
+    pub epilog: Vec<String>,
     /// `EpilogMsgTime`.
     pub epilog_message_time: Duration,
     /// `EpilogSlurmctld`.
-    pub epilog_slurmctld: Option<String>,
-    /// The settings of `ext_sensors.conf`.
+    pub epilog_slurmctld: Vec<String>,
+    /// The settings of `ext_sensors.conf`. Slurm 25.11 sends none.
     pub ext_sensors_conf: Vec<(String, String)>,
-    /// `ExtSensorsType`.
+    /// `ExtSensorsType`. Slurm 25.11 sends none.
     pub ext_sensors_type: Option<String>,
-    /// `ExtSensorsFreq`.
+    /// `ExtSensorsFreq`. Slurm 25.11 sends none.
     pub ext_sensors_frequency: Duration,
     /// `FederationParameters`.
     pub federation_parameters: Option<String>,
@@ -131,7 +131,7 @@ pub struct Configuration {
     pub first_job_id: u32,
     /// `FairShareDampeningFactor`.
     pub fair_share_dampening_factor: u16,
-    /// `GetEnvTimeout`.
+    /// `GetEnvTimeout`. Slurm 25.11 sends none.
     pub get_env_timeout: Duration,
     /// `GresTypes`.
     pub gres_types: Option<String>,
@@ -171,7 +171,7 @@ pub struct Configuration {
     pub job_comp_type: Option<String>,
     /// `JobCompUser`.
     pub job_comp_user: Option<String>,
-    /// `JobContainerType`.
+    /// `JobContainerType`, which Slurm 25.11 calls `NamespaceType`.
     pub job_container_type: Option<String>,
     /// `JobDefaults`, the per-GPU defaults for jobs that ask for none.
     pub job_defaults: Vec<JobDefault>,
@@ -233,7 +233,7 @@ pub struct Configuration {
     pub node_features_conf: Vec<PluginSettings>,
     /// `NodeFeaturesPlugins`.
     pub node_features_plugins: Option<String>,
-    /// The prefix that the cluster's node names share.
+    /// The prefix that the cluster's node names share. Slurm 25.11 sends none.
     pub node_prefix: Option<String>,
     /// `OverTimeLimit`.
     pub over_time_limit: Option<Limit<Duration>>,
@@ -241,9 +241,9 @@ pub struct Configuration {
     pub plugin_dir: Option<String>,
     /// `PlugStackConfig`.
     pub plug_stack_config: Option<String>,
-    /// `PowerParameters`.
+    /// `PowerParameters`. Slurm 25.11 sends none.
     pub power_parameters: Option<String>,
-    /// `PowerPlugin`.
+    /// `PowerPlugin`. Slurm 25.11 sends none.
     pub power_plugin: Option<String>,
     /// `PreemptMode`.
     pub preempt_mode: PreemptMode,
@@ -292,11 +292,33 @@ pub struct Configuration {
     /// `ProctrackType`.
     pub proctrack_type: Option<String>,
     /// `Prolog`.
-    pub prolog: Option<String>,
-    /// `PrologEpilogTimeout`.
-    pub prolog_epilog_timeout: Option<Duration>,
+    pub prolog: Vec<String>,
+    /// `PrologTimeout`. Before Slurm 25.11 it is `PrologEpilogTimeout`.
+    pub prolog_timeout: Option<Duration>,
+    /// `EpilogTimeout`. Before Slurm 25.11 it is `PrologEpilogTimeout`.
+    pub epilog_timeout: Option<Duration>,
+    /// `CertmgrParameters`. Slurm 25.11 and later.
+    pub certmgr_parameters: Option<String>,
+    /// `CertmgrType`. Slurm 25.11 and later.
+    pub certmgr_type: Option<String>,
+    /// `CliFilterParameters`. Slurm 25.11 and later.
+    pub cli_filter_parameters: Option<String>,
+    /// `DataParserParameters`. Slurm 25.11 and later.
+    pub data_parser_parameters: Option<String>,
+    /// `HashPlugin`. Slurm 25.11 and later.
+    pub hash_plugin: Option<String>,
+    /// `HttpParserType`. Slurm 25.11 and later.
+    pub http_parser_type: Option<String>,
+    /// `MetricsType`. Slurm 25.11 and later.
+    pub metrics_type: Option<String>,
+    /// `TLSParameters`. Slurm 25.11 and later.
+    pub tls_parameters: Option<String>,
+    /// `TLSType`. Slurm 25.11 and later.
+    pub tls_type: Option<String>,
+    /// `UrlParserType`. Slurm 25.11 and later.
+    pub url_parser_type: Option<String>,
     /// `PrologSlurmctld`.
-    pub prolog_slurmctld: Option<String>,
+    pub prolog_slurmctld: Vec<String>,
     /// `PrologFlags`, as Slurm's `PROLOG_FLAG_*` bits.
     pub prolog_flags: u16,
     /// `PropagatePrioProcess`.

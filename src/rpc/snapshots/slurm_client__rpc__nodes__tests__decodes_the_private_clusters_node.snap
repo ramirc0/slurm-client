@@ -115,6 +115,7 @@ Listing {
                 ),
                 previous_consumed_energy: 0,
                 poll_time: None,
+                slurmd_start_time: None,
             },
             external_sensors: ExternalSensors {
                 consumed_energy: None,
@@ -131,6 +132,12 @@ Listing {
                 ),
             ),
             reservation: None,
+            certificate_flags: 0,
+            certificate_renewed: None,
+            gpu_cores: None,
+            reserved_cores_per_gpu: 0,
+            parameters: None,
+            topology: None,
         },
     ],
 }
